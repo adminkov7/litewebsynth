@@ -1,0 +1,267 @@
+/**
+ * Description: CSS version for verify progress.
+ *
+ * @package     webSynth
+ * @category    module css
+ * @author      Oleg Klenitsky
+ * @copyright   2024 Oleg Klenitsky
+ * @license     GPL-2.0-or-later
+ */
+
+/*tblSoundFonts GS*/
+.loader1 {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 5px solid rgba(13, 71, 161, 0.6);
+  border-radius: 50%;
+  border-left-color: #0D47A1;
+  margin-left: -400px;
+  animation: loader1 1.3s linear infinite;
+}
+@keyframes loader1 {
+  100% { transform: rotate(360deg); }
+}
+/*tblSoundFonts XG*/
+.loader2 {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 5px solid rgba(13, 71, 161, 0.6);
+  border-radius: 50%;
+  border-left-color: #0D47A1;
+  margin-left: 400px;
+  animation: loader2 1.3s linear infinite;
+}
+@keyframes loader2 {
+  100% { transform: rotate(360deg); }
+}
+/*selStandMidi GS*/
+.loader3 {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 5px solid rgba(13, 71, 161, 0.6);
+  border-radius: 50%;
+  border-left-color: #0D47A1;
+  z-index: 1;
+  animation: loader3 1.3s linear infinite;
+  margin-left: 360px;
+  margin-top: -120px;
+}
+@keyframes loader3 {
+  100% { transform: rotate(360deg); }
+}
+/*openRules(id)*/
+.loader4 {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 5px solid rgba(13, 71, 161, 0.6);
+  border-radius: 50%;
+  border-left-color: #0D47A1;
+  z-index: 1;
+  animation: loader3 1.3s linear infinite;
+  margin-left: 360px;
+  margin-top: 90px;
+}
+@keyframes loader4 {
+  100% { transform: rotate(360deg); }
+}
+/*loadMidi(files)*/
+.loader5 {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 5px solid rgba(13, 71, 161, 0.6);
+  border-radius: 50%;
+  border-left-color: #0D47A1;
+  z-index: 1;
+  animation: loader3 1.3s linear infinite;
+  margin-left: 0;
+  margin-top: 0;
+}
+@keyframes loader5 {
+  100% { transform: rotate(360deg); }
+}
+/*loaderSoundFonts()*/
+.loader6 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+/*Настройка самого контейнера прогресс-бара для загрузки SF2*/
+#progressBarSF2 {
+  width: 240px;
+  height: 20px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 1px;
+  border: none;
+
+  /* Делаем базовый фон черным (для Firefox) */
+  background-color: #000000;
+}
+
+/* 2. Магия для Chrome/Edge/Opera: красим пустую подложку в черный цвет */
+#progressBarSF2::-webkit-progress-bar {
+  background-color: #000000;
+  border-radius: 1px;
+}
+
+/* 3. Ваша заполненная часть с градиентом (остается без изменений) */
+#progressBarSF2::-webkit-progress-value {
+  background: linear-gradient(90deg, #205B5C 0%, #3E9495 100%);
+  border-radius: 1px;
+}
+
+/* 4. Для поддержки браузера Firefox (на всякий случай) */
+#progressBarSF2::-moz-progress-bar {
+  background: linear-gradient(90deg, #205B5C 0%, #3E9495 100%);
+  border-radius: 1px;
+}
+/* Контейнер для точного позиционирования элементов друг над другом */
+.progress-wrapperSF2 {
+  position: relative;
+  width: 240px; /* Ширина вашего progressBar */
+  --p: 0%;      /* Переменная для хранения текущего процента */
+}
+
+
+/*Настройка самого контейнера прогресс-бара для загрузки аудио*/
+#progressBarAudio {
+  width: 170px;
+  height: 20px;
+  margin-left: 5px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 1px;
+  border: none;
+
+  /* Делаем базовый фон черным (для Firefox) */
+  background-color: #000000;
+}
+
+/* 2. Магия для Chrome/Edge/Opera: красим пустую подложку в черный цвет */
+#progressBarAudio::-webkit-progress-bar {
+  background-color: #000000;
+  border-radius: 1px;
+}
+
+/* 3. Ваша заполненная часть с градиентом (остается без изменений) */
+#progressBarAudio::-webkit-progress-value {
+  background: linear-gradient(90deg, #205B5C 0%, #3E9495 100%);
+  border-radius: 1px;
+}
+
+/* 4. Для поддержки браузера Firefox (на всякий случай) */
+#progressBarAudio::-moz-progress-bar {
+  background: linear-gradient(90deg, #205B5C 0%, #3E9495 100%);
+  border-radius: 1px;
+}
+/* Контейнер для точного позиционирования элементов друг над другом */
+.progress-wrapperAudio {
+  visibility: hidden;
+  position: relative;
+  width: 168px; /* Ширина вашего progressBar */
+  --p: 0%;      /* Переменная для хранения текущего процента */
+}
+
+
+
+/* Базовый текст над прогрессом (тот, что еще НЕ дополз) */
+.text-base {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: #828463; /* Цвет вне прогресса */
+  font-family: sans-serif;
+}
+
+/* Текст внутри прогресса (тот, под которым полоска УЖЕ доползла) */
+.text-filled {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  color: black; /* Цвет над прогрессом */
+  font-family: sans-serif;
+  pointer-events: none;
+
+  /* Магия: обрезаем этот текст ровно по текущему проценту выполнения */
+  clip-path: polygon(0 0, var(--p) 0, var(--p) 100%, 0 100%);
+}
+/*openVerify*/
+@keyframes progress_child {
+  0% { transform: translate(-50%,-50%) rotate(0deg); }
+  100% { transform: translate(-50%,-50%) rotate(360deg); }
+}
+.progress_child div {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  border: 10px solid #85a2b6;
+  border-top-color: transparent;
+  border-radius: 50%;
+}
+.progress_child div {
+  animation: progress_child 1s linear infinite;
+  top: 50px;
+  left: 50px;
+}
+.progress_main {
+	width:100px;
+	height:100px;
+	overflow:hidden;
+	position:absolute;
+	top:25%;
+	left:40%;
+
+  z-index: 3;
+}
+.progress_value {
+  width:100px;
+  height:100px;
+  overflow:hidden;
+  position:absolute;
+  top:-5%;
+  left:0;
+
+  z-index: 3;
+}
+.progress_main {
+	border-radius: 50px;
+	background-color: white;
+}
+.progress_value {
+	display: flex;
+  flex-direction: column;
+	justify-content: center;
+	align-items: center;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: normal;
+  align-content: center;
+  flex-wrap: wrap;
+  margin-top: -10px;
+}
+#process_report {
+  height: 20px;
+  margin-top: 30px;
+  text-align: center;
+}
+#process_report_add {
+  padding-top: 20px;
+}
+#process {
+	height: 20px;
+  margin-top: 20px;
+  text-align: center;
+}
+#process_add {
+  padding-top: 20px;
+}
+.progress_child div {
+	box-sizing: content-box;
+}

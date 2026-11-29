@@ -1,0 +1,15 @@
+/**
+ * Description: CSS for backend version for Synthesizer.
+ *
+ * @package     LiteWebSynth
+ * @category    module css
+ * @author      Oleg Klenitsky
+ * @copyright   2024 Oleg Klenitsky
+ * @license     GPL-2.0-or-later
+ */
+
+.p_overview {
+  font-size:18px;
+  width:90%;
+  margin:20px;
+}
