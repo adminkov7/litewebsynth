@@ -2,7 +2,7 @@
 
 ![WordPress Plugin Version](https://img.shields.io/badge/Version-1.1.2-blue)
 ![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-777BB4)
-![License](img.shields.io/badge/License-GPLv2-green)
+![License](https://img.shields.io/badge/License-GPLv2-green)
 ![Client-Side AI](https://img.shields.io/badge/AI-TensorFlow.js%20%2F%20Basic%20Pitch-orange)
 
 **LiteWebSynth** turns any WordPress page or post into a full-featured browser Digital Audio Workstation (DAW) using the **Web Audio API** and local, client-side AI—requiring **zero server-side audio processing**.
