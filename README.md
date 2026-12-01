@@ -11,6 +11,12 @@
 
 ---
 
+## Screenshots
+
+![Main Interface](img/banner-772x250.png)
+
+---
+
 ## Key Features
 
 * **AI Audio-to-MIDI Converter (100% Private & Local):** Convert MP3 and WAV files into editable polyphonic MIDI tracks directly in the browser via Spotify's *Basic Pitch* and TensorFlow.js without uploading audio to external servers.
