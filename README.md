@@ -9,6 +9,8 @@
 
 🎹 **[Live Interactive Synthesizer](https://adminkov.bcr.by/midi/)** | 📖 **[User Manual](https://adminkov.bcr.by/wp-content/plugins/litewebsynth/doc/doc_en/litewebsynth_en.html)** | ⚙️ **[Developer API Reference](https://adminkov.bcr.by/doc/lws_doc/index.html)** | 📦 **[WordPress.org Plugin Page](https://wordpress.org/plugins/litewebsynth/)**
 
+## Screenshots
+
 ![LiteWebSynth Banner](img/banner-772x250.png)
 
 ---
