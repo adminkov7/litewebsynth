@@ -865,7 +865,7 @@ async function save_EditorSF2() {
       console.warn(`[LWS-PATCHER] Warning: Tag ${tag4Char} not found in the INFO structure.`);
     };
 
-    // Запускаем инъекцию метаданных
+    // Initiating metadata injection
     patchInfoTag("ICMT", "mod: "+dateStr);
     patchInfoTag("ISFT", softwareStr);
 
@@ -1278,7 +1278,7 @@ async function delPreset_EditorSF2(bankNum, presetNum) {
     try {
         const cleanFileName = LWS_SF2.fileObjName.split('/').pop();
 
-        // 1. Извлечение оригинального файла из SoundFontsDB
+        // 1. Extracting the original file from SoundFontsDB
         const record = await new Promise((res, rej) => {
             const req = SoundFontsDB.transaction([LWS_DB.store_sf2], 'readonly')
                 .objectStore(LWS_DB.store_sf2).index(LWS_DB.idx_sf2).get(cleanFileName);
@@ -1577,7 +1577,7 @@ async function delBank_EditorSF2(id_bank) {
 
         // If nothing was caught by the cleanup process, exit without overwriting the file.
         if (deletedPresetsCount === 0) {
-            console.log(`[LWS-EDITOR] Пресеты Банка №${id_bank} не найдены в файле или уже удалены.`);
+            console.log(`[LWS-EDITOR] Presets for Bank #${id_bank} were not found in the file or have already been deleted.`);
             if (typeof reset_EditorSF2 === 'function') reset_EditorSF2();
             if (typeof setSF2StatusInterface === 'function') setSF2StatusInterface(0);
             const exportButton = document.getElementById('btn_export_sf2_file');
@@ -1654,7 +1654,7 @@ async function delBank_EditorSF2(id_bank) {
         if (dstU8[pdtaHeaderOffset] === 112 && dstU8[pdtaHeaderOffset+1] === 100 && dstU8[pdtaHeaderOffset+2] === 116 && dstU8[pdtaHeaderOffset+3] === 97) { // "pdta"
             const oldPdtaSize = srcView.getUint32(pdtaHeaderOffset - 4, true);
             dstView.setUint32(pdtaHeaderOffset - 4, oldPdtaSize - totalDiff, true);
-            console.log("[LWS-RIFF] Размер LIST контейнера pdta успешно обновлен.");
+            console.log("[LWS-RIFF] The size of the pdta LIST container has been successfully updated.");
         }
 
         // 3. Writing an authentic, physically downsized file to the database
@@ -1681,7 +1681,7 @@ async function delBank_EditorSF2(id_bank) {
         if (typeof inform_panel === 'function') {
             inform_panel(`Successfully Babk №${id_bank} Completely removed physically. Presets cut: ${deletedPresetsCount}`);
         }
-        console.log(`%c[LWS-SUCCESS] Clean binary build complete. Presets trimmed: ${deletedPresetsCount}. Банк №${id_bank} уничтожен.`, "color: #00ff00; font-weight: bold;");
+        console.log(`%c[LWS-SUCCESS] Clean binary build complete. Presets trimmed: ${deletedPresetsCount}. Bank №${id_bank} destroyed.`, "color: #00ff00; font-weight: bold;");
 
     } catch (error) {
         console.error("%c[LWS-ERROR] Critical builder failure:", "color: red; font-weight: bold;", error);
@@ -2037,7 +2037,7 @@ function drawMetaDataSF2(){
  */
 async function addSoundFontToDB(name, blob, existingId = null) {
   const cleanFileName = name.substring(name.lastIndexOf('/') + 1);
-  console.log(`[LWS-DB] Старт сохранения в БД: "${cleanFileName}".`);
+  console.log(`[LWS-DB] Start of saving to the database: "${cleanFileName}".`);
 
   // --- AUTOMATIC HEADLINE EXTRACTION ---
   let structureUint8Array = new Uint8Array(0);

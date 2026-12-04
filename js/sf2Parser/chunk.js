@@ -50,8 +50,8 @@ class SF2Chunk extends RIFFChunk {
   }
 
   /**
-   * ОПТИМИЗИРОВАННЫЙ МЕТОД: Больше не возвращает гигабайты памяти!
-   * Вместо этого он находит и возвращает абсолютное смещение чанка smpl в исходном файле.
+   * OPTIMIZED METHOD: No longer returns gigabytes of memory.
+   * Instead, it finds and returns the absolute offset of the smpl chunk within the original file.
    */
   getSampleData() {
     if (this.id !== "LIST") {
@@ -63,8 +63,8 @@ class SF2Chunk extends RIFFChunk {
       throw new ParseError("Invalid chunk signature", `'smpl'`, `'${sampleChunk.id}'`)
     }
 
-    // Возвращаем объект со смещением чанка относительно начала файла
-    // Свойство byteOffset указывает, где в оригинальном ArrayBuffer/Uint8Array начинаются данные звуков
+    // We return an object containing the chunk's offset relative to the beginning of the file.
+    // The byteOffset property indicates where the sound data begins within the original ArrayBuffer/Uint8Array.
     return {
       globalOffset: sampleChunk.buffer.byteOffset
     }

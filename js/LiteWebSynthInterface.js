@@ -375,7 +375,7 @@ function InitApp(){
     if (false == compThreshold_change_event) {
       comp_threshold.addEventListener("change", function(e) {
         if (typeof(synth) != "undefined") {
-          // Достаточно одного parseFloat, округляем до 1 знака для децибел (например, -14.5)
+          // A single `parseFloat` is sufficient; round to 1 decimal place for decibels (e.g., -14.5).
           synth.compThreshold = parseFloat(parseFloat(e.target.value).toFixed(1));
         }
         if (false == synth.playing) {
@@ -477,7 +477,7 @@ function InitApp(){
         if("GM" == standMidi){
           tblTimbreGM();
         }else{
-          //Управление в окне Track -> Instruments (prog: Num)
+          //Controls in the Track window -> Instruments (prog: Num)
           let progName = synth.getProgNameSF(curBank, curProg);
           document.getElementById("prog_num").value = curProg;
           document.getElementById("prog_name").innerHTML = progName;
@@ -517,7 +517,7 @@ function InitApp(){
             tblTimbreSF(dataNote);
             audioNodesDiagram();
 
-            //Озвучить ноту загруженного soundFonts
+            // Play a note from the loaded SoundFont
             if(false == synth.playing){
               kbd.setNote(1, curNote);
               synth.send([0x90+curCh,curNote,100]);
@@ -533,7 +533,7 @@ function InitApp(){
         }
         // --- SMART SCREEN UPDATE INSTEAD OF A HARD RESET ---
         if (typeof OscConfig !== 'undefined' && ['sw1', 'sw2', 'sw3', 'sw4'].includes(OscConfig.currentMode)) {
-          // Если открыт один из графиков AHDSR, остаемся на нем и принудительно перерисовываем
+          // If one of the AHDSR graphs is open, remain on it and force a redraw.
           if (typeof drawLoop === 'function') {
             drawLoop();
           }
@@ -713,7 +713,7 @@ function setOscillographScaleX(index) {
     if (val >= 0 && val <= 7) {
         OscConfig.scaleX = val;
 
-        // 1. РЕЖИМ ЖИВОГО ЗВУКА (Ваш оригинальный неизмененный код)
+        // 1. LIVE SOUND MODE
         if (OscConfig.isPowerOn && OscConfig.currentMode === 'sw0') {
             const synth = OscConfig.synth;
             const analyzer = synth && synth.getAnalyzerMain ? synth.getAnalyzerMain() : null;
@@ -723,9 +723,9 @@ function setOscillographScaleX(index) {
             }
         }
 
-        // 2. РЕЖИМ СЭМПЛА SOUNDFONT (Добавляем вызов перерисовки графика)
+        // 2. SOUNDFONT SAMPLE MODE
         else if (OscConfig.isPowerOn && OscConfig.drawCurve === 'smpl') {
-            // Вычисляем номер текущей строки из режима (например, "sw2" -> 2)
+            // Calculate the current row number from the mode (e.g., "sw2" -> 2)
             const lineNumber = parseInt(OscConfig.currentMode.replace('sw', ''), 10) || 1;
             drawaSmplesGSXG(lineNumber);
         }
@@ -1028,7 +1028,7 @@ async function InitMidi() {
   }
 
   try {
-    // FIXED: Use fast index lookup on the monolithic LWS_DB.store_mid ('mid_files').
+    // Use fast index lookup on the monolithic LWS_DB.store_mid ('mid_files').
     const cachedRecord = await new Promise((resolve) => {
       try {
         const tx = SoundFontsDB.transaction([LWS_DB.store_mid], 'readonly');
@@ -1043,7 +1043,7 @@ async function InitMidi() {
       }
     });
 
-    // FIXED: Verify record exists and contains valid monolithic fileData (ArrayBuffer).
+    // Verify record exists and contains valid monolithic fileData (ArrayBuffer).
     if (cachedRecord && cachedRecord.fileData) {
       console.log("[LWS-INIT] Calibration track 'ws.mid' found in monolithic storage. No network required.");
 
@@ -1247,7 +1247,7 @@ function loadMidi(){
       let arrayBuffer = await new Promise((resolve, reject) => {
         let reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error("Ошибка чтения локального файла миди."));
+        reader.onerror = () => reject(new Error("Error reading local MIDI file."));
         reader.readAsArrayBuffer(fileObject);
       });
 
@@ -2113,7 +2113,7 @@ async function initMidiTestsInterface() {
 
     // 3. We map the data to the buttons with the IDs: midi_1, midi_2 ... midi_11
     tests.forEach((test, index) => {
-      const btnId = `midi_${index + 1}`; // Формируем ID: midi_1, midi_2...
+      const btnId = `midi_${index + 1}`; // Generating ID: midi_1, midi_2...
       const btn = document.getElementById(btnId);
 
       if (btn) {
@@ -2769,7 +2769,7 @@ async function showFile(inputFile, standard) {
     document.getElementById("stave").appendChild(loader);
   }
 
-  if (!tbodySF) return console.error(`Таблица для стандарта ${standard} не найдена.`);
+  if (!tbodySF) return console.error(`Table for standard ${standard} not found.`);
 
   // We record the initial number of rows in the table.
   const count = tbodySF.childNodes.length;

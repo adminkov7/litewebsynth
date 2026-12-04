@@ -1,7 +1,7 @@
-// Автоматический браузерный мост: экспортирует ВСЕ методы TensorFlow для ИИ Spotify на лету
+// Automatic browser bridge: exports ALL TensorFlow methods for Spotify’s AI on the fly
 const tf = window.tf || {};
 
-// Извлекаем базовые именованные методы, которые Spotify ищет при жестком импорте
+// Extracting the basic named methods that Spotify looks for during a hard import
 const {
     loadGraphModel,
     zeros,
@@ -17,7 +17,7 @@ const {
     concat
 } = tf;
 
-// Явно экспортируем их для прохождения строгой проверки ES-модулей в браузере
+// We explicitly export them to pass the strict ES module checks in the browser.
 export {
     loadGraphModel,
     zeros,
@@ -33,5 +33,5 @@ export {
     concat
 };
 
-// Экспортируем основной объект по умолчанию, чтобы "import * as tf" подхватил вообще все методы движка
+// We export the main object as the default, so that "import * as tf" picks up absolutely all of the engine's methods.
 export default tf;

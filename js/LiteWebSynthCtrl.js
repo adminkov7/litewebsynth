@@ -1294,6 +1294,7 @@ ${this.basestyle}
   } catch ( error ) {
     console.log( "webaudio-knob already defined" );
   }
+
 /**
  * Custom element `<webaudio-slider>` providing a horizontal or vertical audio fader control.
  *
@@ -2583,6 +2584,7 @@ ${ this.basestyle }
   console.log( 'webaudio-switch already defined' );
 }
 try {
+
   /**
    * Custom Element representing a numeric parameter display and input field (`<webaudio-param>`).
    *

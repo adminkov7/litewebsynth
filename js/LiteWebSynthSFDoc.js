@@ -10,6 +10,10 @@
 
 "use strict";
 
+/**
+ * Descriptions for Generators SoundFont
+ * @type {Array}
+ */
 var arrDocGenSF = [
   {genId:0, name: "startAddrsOffset", min: -32768, max: 32767, description: "The offset, in sample data points, beyond the Start sample header parameter to the first sample data point to be played for this instrument.For example, if Start were 7 and startAddrOffset were 2, the first sample data point played would be sample data point 9."},
   {genId:1, name: "endAddrsOffset", min: -32768, max: 32767, description: "The offset, in sample sample data points, beyond the End sample header parameter to the last sample data point to be played for this instrument. For example, if End were 17 and endAddrOffset were -2, the last sample data point played would be sample data point 15."},
@@ -74,6 +78,10 @@ var arrDocGenSF = [
   {genId:60, name: "endOper", min: 0, max: 0, description: "Unused, reserved. Should be ignored if encountered. Unique name provides value to end of defined list."}
 ];
 
+/**
+ * Descriptions for Modulators SoundFont
+ * @type {Array}
+ */
 var arrDocModSF = [
   {name: "type", min: 0, max: 3, description: "0: Linear. Moves linearly from min to max based on direction and polarity.<br>1: Concave. Moves concavely from min to max.<br>2: Convex. Moves convexly from min to max.<br>3: Switch. Output stays min until input exceeds half max, then jumps to max."},
   {name: "palette", min: 0, max: 1, description: "0: General Sources -- synthesizer controllers (Velocity, Key Number, Pressure, Pitch Wheel) providing continuous or discrete values driven by performance.<br>1: MIDI CC Sources -- Standard MIDI Controllers (CC 0–127), like Mod Wheel (CC 1) or Volume (CC 7), mapping real-time modulation to parameters."},
@@ -96,7 +104,7 @@ var arrDocSmplSF = [
 ];
 
 /**
- * [getInfoPrmSF description]
+ * Get Info of Params SoundFont
  * @param  {[type]} item  [description]
  * @param  {[type]} prm   [description]
  * @param  {[type]} tdId  [description]
@@ -176,10 +184,10 @@ async function getInfoPrmSF(item, prm, value, tdId){
         document.getElementById("descr_ul").appendChild(divChild);
         OscConfig.drawCurve = "mod";
         drawModulatorKnobs();
-        // Включить осцилограф
+        // Turn on the oscilloscope
         let swOsc = OscConfig.currentMode;
         p_swX_click(swOsc);
-        // Устаовка названий кнопок sw1-sw4 осцилографа
+        // Setting the names of the oscilloscope buttons sw1-sw4
         document.querySelectorAll('#btns_osc p').forEach((p, index, array) => {
           const isFirst = index === 0;
           const isLast = index === array.length - 1;
@@ -247,7 +255,7 @@ async function getInfoPrmSF(item, prm, value, tdId){
 
       await tblTimbreSF(dataNote);
 
-      //Установка нового банка и пресета в синтезатор (core)
+      // Installing a new bank and preset into the synthesizer (core)
       await setSynthProgNameSF(curBank);
       await synth.setProgram(curCh,curPreset);
 
@@ -268,14 +276,14 @@ async function getInfoPrmSF(item, prm, value, tdId){
       document.getElementById("Preset_th1").innerHTML = "Preset "+curPreset;
       document.getElementById("informPanelEditor").innerHTML = "";
 
-      // --- УМНОЕ ОБНОВЛЕНИЕ ЭКРАНА ВМЕСТО ЖЕСТКОГО СБРОСА ---
+      // --- SCREEN REFRESH INSTEAD OF A HARD RESET ---
       if (typeof OscConfig !== 'undefined' && ['sw1', 'sw2', 'sw3', 'sw4'].includes(OscConfig.currentMode)) {
-        // Если открыт один из графиков AHDSR, остаемся на нем и принудительно перерисовываем
+        // If one of the AHDSR graphs is open, remain on it and force a redraw.
         if (typeof drawLoop === 'function') {
           drawLoop();
         }
       } else {
-        // В остальных случаях (или для безопасности) инициализируем/оставляем базовый режим sw0
+        // In other cases (or for safety), we initialize/retain the basic mode, sw0.
         p_swX_click(OscConfig.currentMode || "sw0");
       }
 
@@ -291,7 +299,7 @@ async function getInfoPrmSF(item, prm, value, tdId){
 
       await tblTimbreSF(dataNote);
 
-      //Установка нового банка и пресета в синтезатор (core)
+      // Installing a new bank and preset into the synthesizer (core)
       await setSynthProgNameSF(curBank);
       await synth.setProgram(curCh,curPreset);
 
@@ -319,8 +327,9 @@ async function getInfoPrmSF(item, prm, value, tdId){
       break;
   }
 }
+
 /**
- * [soundViewerGSXG_info description]
+ * Interface of SoundFonts Editor
  * @param  {[type]} id [description]
  */
 function soundEditorGSXG_info(id){
@@ -337,7 +346,7 @@ function soundEditorGSXG_info(id){
       comment.innerHTML = "Generators define the basic properties of a SoundFont instrument, including how and when a sample is played.<br><b>Sample Data:</b>The actual audio data, mapped to specific MIDI notes.<br><b>Loops:</b> Sections within the sample that repeat. <br><b>Key and Velocity Ranges:</b> The specific MIDI notes and velocity levels that trigger a particular sample or layer.<br><b>Envelopes (ADSR):</b> parameters that control volume or other parameters over time.";
       OscConfig.drawCurve = "gen";
       p_swX_click(OscConfig.currentMode || "sw0");
-      // Устаовка названий кнопок sw1-sw4 осцилографа
+      // Setting the names of the oscilloscope buttons sw1-sw4
       document.querySelectorAll('#btns_osc p').forEach((p, index, array) => {
         const isFirst = index === 0;
         const isLast = index === array.length - 1;
@@ -351,7 +360,7 @@ function soundEditorGSXG_info(id){
       comment.innerHTML = "Each modulator consists of exactly 10 bytes (5 parameters of 2 bytes each):<br><b>sfModSrcOper</b> contains the index, palette, direction, polarity, and type, all glued together.<br><b>sfModDestOper</b> is the target generator (where the modulation is directed, e.g., Pitch, Filter Cutoff).<br><b>modAmount</b> is the modulator's influence on the target parameter (generator).<br><b>sfModAmtSrcOper</b> the second modulation source (if present, otherwise set to zero).<br><b>sfModTransOper</b> the transformation type (usually Linear).";
       OscConfig.drawCurve = "mod";
       p_swX_click(OscConfig.currentMode || "sw0");
-      // Устаовка названий кнопок sw1-sw4 осцилографа
+      // Setting the names of the oscilloscope buttons sw1-sw4
       document.querySelectorAll('#btns_osc p').forEach((p, index, array) => {
         const isFirst = index === 0;
         const isLast = index === array.length - 1;
@@ -365,7 +374,7 @@ function soundEditorGSXG_info(id){
       comment.innerHTML = "Samples are sounds of different content (real musical instruments, synthetic sounds, effects, voices, etc.) organized in a special way using multisampling and multi-layer technologies, which achieves maximum realism of sound and instructions for hardware (WT (Wave Table) synthesizer), determining the methods of manipulating these samples.";
       OscConfig.drawCurve = "smpl";
       p_swX_click(OscConfig.currentMode || "sw0");
-      // Устаовка названий кнопок sw1-sw4 осцилографа
+      // Setting the names of the oscilloscope buttons sw1-sw4
       document.querySelectorAll('#btns_osc p').forEach((p, index, array) => {
         const isFirst = index === 0;
         const isLast = index === array.length - 1;
@@ -379,6 +388,11 @@ function soundEditorGSXG_info(id){
       comment.innerHTML = "This enumerator forces the MIDI key number to effectively be interpreted as the value given. This generator can only appear at the instrument level. Valid values are from 0 to 127.";
   }
 }
+
+/**
+ * Draw Modulator Knobs
+ * @return {[type]} [description]
+ */
 function drawModulatorKnobs(){
   let descr_ul = document.getElementById("descr_ul");
 

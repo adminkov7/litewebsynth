@@ -2,18 +2,12 @@
 
 ![WordPress Plugin Version](https://img.shields.io/badge/Version-1.1.2-blue)
 ![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-777BB4)
-![License](https://img.shields.io/badge/License-GPLv2-green)
+![License](img.shields.io/badge/License-GPLv2-green)
 ![Client-Side AI](https://img.shields.io/badge/AI-TensorFlow.js%20%2F%20Basic%20Pitch-orange)
 
 **LiteWebSynth** turns any WordPress page or post into a full-featured browser Digital Audio Workstation (DAW) using the **Web Audio API** and local, client-side AI—requiring **zero server-side audio processing**.
 
 🎹 **[Live Interactive Synthesizer](https://adminkov.bcr.by/midi/)** | 📖 **[User Manual](https://adminkov.bcr.by/wp-content/plugins/litewebsynth/doc/doc_en/litewebsynth_en.html)** | ⚙️ **[Developer API Reference](https://adminkov.bcr.by/doc/lws_doc/index.html)** | 📦 **[WordPress.org Plugin Page](https://wordpress.org/plugins/litewebsynth/)**
-
----
-
-## Screenshots
-
-![Main Interface](img/banner-772x250.png)
 
 ---
 
@@ -46,6 +40,6 @@
 
 ## Support & Author
 
-* **Author:** Oleg Klenitsky ([https://adminkov.bcr.by](https://adminkov.bcr.by))
+* **Author:** Oleg Klenitsky ([adminkov.bcr.by](https://adminkov.bcr.by))
 * **Support Portal:** [https://adminkov.bcr.by/support](https://adminkov.bcr.by/support/)
 * **Contact:** `klenitskiy.oleg@mail.ru`

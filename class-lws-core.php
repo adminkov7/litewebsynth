@@ -96,7 +96,7 @@ class Lws_Core {
 
 				<hr style="margin: 25px 0; border: 0; border-top: 1px solid #ccd0d4;">
 
-				<!-- 3. ПРИОРИТЕТ: Local loading of custom SF2 files -->
+				<!-- 3. PRIORITY: Local loading of custom SF2 files -->
 				<h2 class="h2_overview"><?php esc_html_e( 'Custom SoundFonts Deployment', 'litewebsynth' ); ?></h2>
 				<p class="p_overview">
 					<?php esc_html_e( 'Site administrators can upload custom SoundFonts (.sf2) files for public use. To do this, transfer your files using a file manager or FTP to the following plugin directories:', 'litewebsynth' ); ?>

@@ -669,8 +669,8 @@ function audioNodeCtxLinks(){
 	var node2_X2;
 	var node2_Y2;
 
-	//Удаляю эту связи и рисую ее вручную внизу этой функции
-	//т.к. связь проходит поверх двух узлов.
+	// I am removing this connection and drawing it manually below this function.
+	// since the connection passes over two nodes.
 	if (7 == audioNodesCtx.length) {
 		audioNodesCtx.splice(3, 1);
 	}
@@ -771,10 +771,10 @@ function audioNodesProgName() {
   const audioNodesProg = synth.getAudioNodesProg();
   if (!audioNodesProg) return false;
 
-  // Очищаем все элементы .osc_num
+  // We clear all .osc_num elements
   [...document.getElementsByClassName("osc_num")].forEach(el => el.innerHTML = "");
 
-  // Заполняем новые значения
+  // Filling in the new values
   audioNodesProg.forEach((item, i) => {
     const [type, num] = item.node1.split(" ");
     const prefix = type === "OscillatorNode" ? "osc" : type === "AudioBufferSourceNode" ? "buf" : "";
@@ -1307,22 +1307,22 @@ function GraphStructureSF2(){
 	ctxGraph.moveTo(150, 120);
 	ctxGraph.lineTo(190, 120);
 
-	//стрелка влево
+	//left arrow
 	ctxGraph.moveTo(155, 118);
 	ctxGraph.lineTo(150, 120);
 	ctxGraph.lineTo(155, 122);
 
-	//стрелка вправо
+	//right arrow
 	ctxGraph.moveTo(185, 118);
 	ctxGraph.lineTo(190, 120);
 	ctxGraph.lineTo(185, 122);
 
-	//стрелка влево
+	//left arrow
 	ctxGraph.moveTo(235, 178);
 	ctxGraph.lineTo(230, 180);
 	ctxGraph.lineTo(235, 182);
 
-	//стрелка вправо
+	//right arrow
 	ctxGraph.moveTo(105, 178);
 	ctxGraph.lineTo(110, 180);
 	ctxGraph.lineTo(105, 182);

@@ -1,1 +1,4 @@
 .svn/
+tmp/*
+!tmp/.gitkeep
+soundFonts/*.sf2

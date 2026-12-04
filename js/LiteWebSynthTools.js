@@ -171,7 +171,7 @@ function drawArrDraft(){
  * @return {void}
  */
 function updateArrTool(){
-	//Преобразование arrDraft
+	// Transformation of arrDraft
 	let arr = [];
 	arrDraft.forEach(function(item, idx){
 		if("tool3" == btnTool){ //PitchBend
@@ -859,7 +859,7 @@ function drawVolume(){
 	let posY = 0;
 	let prevY = 0;
 
-	if(undefined == arrVolume[selTrackNum])return;
+	if(undefined == arrVolume[selTrackNum]) return;
 
 	arrVolume[selTrackNum].forEach(function(item, idx){
 		posX = item.posX/12;

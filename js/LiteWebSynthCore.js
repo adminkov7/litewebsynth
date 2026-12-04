@@ -1777,15 +1777,15 @@ function WebAudioTinySynthCore(target) {
 			        var j = 0;
 
 			        for (;;) {
-			            // ЗАЩИТА 1: Если j достиг или превысил длину дорожки (len), выходим
-			            // Также проверяем физические границы массива s на случай битого файла
+			            // PROTECTION 1: If j has reached or exceeded the track length (len), exit
+			            // We also check the physical boundaries of array s, in case the file is corrupted.
 			            if (j >= len || (idx + 8 + j) >= s.length) {
 			                break;
 			            }
 
 			            tick += Delta(s, idx + 8 + j);
 
-			            // Проверка на NaN
+			            // Checking for NaN
 			            if (Number.isNaN(datalen) || Number.isNaN(j) || Number.isNaN(tick)) {
 			                console.log("Найдено NaN!", { datalen, j, tick });
 			                break;
@@ -1793,7 +1793,7 @@ function WebAudioTinySynthCore(target) {
 
 			            j += datalen;
 
-			            // ЗАЩИТА 2: Повторная проверка перед вызовом Msg
+			            // PROTECTION 2: Re-check before calling Msg
 			            if (j >= len || (idx + 8 + j) >= s.length) {
 			                break;
 			            }
@@ -1801,13 +1801,13 @@ function WebAudioTinySynthCore(target) {
 			            var e = Msg(this.song, tick, s, idx + 8 + j, tr, timeSignature, channels);
 			            j += datalen;
 
-			            // Выход по маркеру конца трека (если он есть)
+			            // Exit at the end-of-track marker (if present)
 			            if (e) break;
 			        }
 
 			        if (tick > this.maxTick) this.maxTick = tick;
 			    }
-			    idx += (len + 8); // Переход к следующему треку
+			    idx += (len + 8); // Skip to the next track
 			}
 
 			//swap array elements
@@ -2642,16 +2642,16 @@ function WebAudioTinySynthCore(target) {
           speakerOn.setAttribute("style","display:block;width:16px;height:16px;cursor:pointer;");
           speaker.setAttribute("style","display:none;width:16px;height:16px;cursor:pointer;");
 
-          // ОСОБАЯ ЛОГИКА ДЛЯ УДАРНЫХ (КАНАЛ 9)
+          // SPECIAL LOGIC FOR PERCUSSION INSTRUMENTS (CHANNEL 9)
           if(ch === 9) {
             let trackId = this.arrTrkCh[ch];
 
-            // Если таймер выключения уже был запущен предыдущим ударом — сбрасываем его
+            // If the shutdown timer has already been triggered by a previous hit, we reset it.
             if(this.drumTimeouts[trackId]) {
               clearTimeout(this.drumTimeouts[trackId]);
             }
 
-            // Взводим новый таймер на выключение через 130 миллисекунд
+            // We set a new timer to trigger a shutdown in 130 milliseconds.
             this.drumTimeouts[trackId] = setTimeout(() => {
               if("block" !== speakerOff.style.display){
                 speakerOn.setAttribute("style","display:none;width:16px;height:16px;cursor:pointer;");
@@ -2691,41 +2691,41 @@ function WebAudioTinySynthCore(target) {
 					let vel = v;
 					let exp = this.ex[ch];
 
-					// Инициализируем массив каналов, если его еще нет
+					// Initialize the array of channels, if it does not yet exist
 					if (undefined == this.notesSF[ch]) this.notesSF[ch] = [];
 
-					// Если эта нота УЖЕ звучит на этом канале — глушим старую немедленно
+					// If this note is ALREADY sounding on this channel, mute the old one immediately.
 					if (typeof this.notesSF[ch][n] === 'function') {
 						this.notesSF[ch][n](this.actx.currentTime);
 						this.notesSF[ch][n] = null;
 					}
 
-					// КРИТИЧЕСКОЕ ИСПРАВЛЕНИЕ: Создаем изолированный контейнер для ЭТОЙ конкретной 64-й ноты.
-					// Даже если через 1 миллисекунду прилетит следующая нота, она создаст СВОЙ контейнер,
-					// и они не перепутают свои флаги отмены!
+					// We create an isolated container for THIS specific 64th note.
+					// Even if the next note arrives in 1 millisecond, it will create ITS OWN container,
+					// and they won’t mix up their cancellation flags.
 					const noteState = {
 						isCancelled: false,
 						cancelTime: 0,
 						realRelease: null
 					};
 
-					// МГНОВЕННО записываем в ядро защитную функцию-перехватчик.
-					// Если метод noteOff() вызовется до того, как сэмпл прочитается с диска,
-					// он вызовет эту функцию, и мы взведем флаг конкретно для ЭТОГО вызова.
+					// We INSTANTLY inject a protective interceptor function into the kernel.
+					// If the noteOff() method is called before the sample is read from disk,
+					// He will call this function, and we will set a flag specifically for THIS call.
 					this.notesSF[ch][n] = (end = this.actx.currentTime) => {
 						noteState.isCancelled = true;
 						noteState.cancelTime = end;
 
-						// Если реальный звук уже успел запуститься к моменту noteOff, глушим его
+						// If the actual sound has already started playing by the time the noteOff event occurs, we mute it.
 						if (typeof noteState.realRelease === 'function') {
 							noteState.realRelease(end);
 						}
 					};
 
-					// Запускаем асинхронное чтение Blob и старт ноты
+					// Initiate asynchronous Blob reading and trigger a note
 					startPresetNote(this.actx, preset, n, vel, vol, exp, this.out).then(releaseFn => {
 
-						// 1. ПЕРЕХВАТ ОПЕРЕЖЕНИЯ: Если noteOff успел прилететь, пока читали с диска
+						// 1. INTERCEPTING OVERTAKING EVENTS: If a 'noteOff' message arrives while data is being read from the disk
 						if (noteState.isCancelled) {
 							releaseFn(this.actx.currentTime);
 							if (this.notesSF[ch][n] && !this.notesSF[ch][n].isRealRelease) {
@@ -2734,16 +2734,16 @@ function WebAudioTinySynthCore(target) {
 							return;
 						}
 
-						// Маркируем реальную функцию релиза
+						// Labeling the actual release function
 						releaseFn.isRealRelease = true;
 						noteState.realRelease = releaseFn;
 
-						// 2. ЗАКРЕПЛЯЕМ НАСТОЯЩИЙ РЕЛИЗ В ЯДРЕ ДЛЯ КЛАВИАТУРЫ И МИДИ
-						// Если ячейка ядра свободна или содержит старую заглушку — пишем туда полноценный релиз.
-						// Благодаря этому, когда вы ОТПУСТИТЕ клавишу на M-AUDIO, сработает clearTimeout и нота затихнет!
+						// 2. INTEGRATING THIS RELEASE INTO THE KERNEL FOR KEYBOARD AND MIDI SUPPORT
+						// If a core cell is free or contains an old placeholder, write a full-fledged release into it.
+						// Thanks to this, when you RELEASE a key on the M-AUDIO, `clearTimeout` will be triggered and the note will fade out.
 						if (this.notesSF[ch][n] && !this.notesSF[ch][n].isRealRelease) {
 							this.notesSF[ch][n] = (end = this.actx.currentTime) => {
-								// Если музыкант сам отпустил клавишу — СРОЧНО отменяем авто-таймер!
+								// If the musician releases the key themselves — cancel the auto-timer IMMEDIATELY.
 								if (noteState.timeoutId) {
 									clearTimeout(noteState.timeoutId);
 									noteState.timeoutId = null;
@@ -2753,43 +2753,43 @@ function WebAudioTinySynthCore(target) {
 							this.notesSF[ch][n].isRealRelease = true;
 						}
 
-						// 3. СПЕЦИФИКА ВАШЕГО КОДА ДЛЯ ФИКСИРОВАННОЙ ДЛИНЫ (t == 0.5)
+						// 3. SPECIFICS OF YOUR CODE FOR FIXED LENGTH (t == 0.5)
 						if (0.5 == t) {
 							releaseFn(this.actx.currentTime + t);
 							if (this.notesSF[ch][n] && this.notesSF[ch][n].isRealRelease) {
 								this.notesSF[ch][n] = null;
 							}
 						}
-						// 4. УМНЫЙ ОГРАНИЧИТЕЛЬ С ЗАСЛОНКОЙ ОТ ЖИВОЙ ИГРЫ
+						// 4. SMART LIMITER WITH A FLAP – FROM "ZHIVAYA IGRA" (LIVING GAME)
 						else {
-							// Мы взводим таймер авто-тушения на 400 мс для ВСЕХ нот БЕЗУСЛОВНО.
-							// НО! Если вы играете с клавиатуры, метод noteOff() вызовется в момент отпускания клавиши.
-							// А что делать, если вы удерживаете ноту на Органе ДОЛЬШЕ 400 мс?
-							// Чтобы она не оборвалась, мы проверяем: если эта нота ДО СИХ ПОР удерживается в ядре
-							// (то есть в this.notesSF[ch][n] сидит наш релиз), мы НЕ БУДЕМ её тушить!
+							// We set the auto-off timer to 400 ms for ALL notes, unconditionally.
+							// However, if you are playing using a keyboard, the noteOff() method will be called the moment a key is released.
+							// And what should you do if you hold a note on the organ for LONGER than 400 ms?
+							// To ensure it doesn’t get cut off, we check: is this note still being held in the core?
+							// (that is, our release is located in this.notesSF[ch][n]), we will NOT turn it off.
 							noteState.timeoutId = setTimeout(() => {
 								if (noteState.realRelease === releaseFn) {
 
-									// КРИТИЧЕСКАЯ ПРОВЕРКА: Если музыкант ВСЕ ЕЩЕ ДЕРЖИТ клавишу органа на клавиатуре M-AUDIO,
-									// значит в ячейке ядра notesSF[ch][n] лежит активная функция.
-									// В таком случае мы ИГНОРИРУЕМ этот таймер и даем органу звучать бесконечно!
+									// CHECK: If the musician is STILL HOLDING the organ key on the M-AUDIO keyboard,
+									// This means that the cell for note `n` in channel `ch`—`notesSF[ch][n]`—contains an active function.
+									// In this case, we IGNORE this timer and let the instrument sound indefinitely.
 									if (this.notesSF[ch] && this.notesSF[ch][n] && this.notesSF[ch][n].isRealRelease) {
-										// Музыкант держит клавишу — ничего не делаем, таймер аннулирован!
+										// The musician is holding a key — we do nothing; the timer is reset.
 										return;
 									}
 
-									// Если же в ячейке ядра пусто, или там сидит чужая нота (клик секвенсора),
-									// мы экстренно тушим этот зависший звук!
+									// If, however, the core cell is empty, or if it contains a note from another source (a sequencer click),
+									// We’re urgently putting an end to this stuck sound.
 									releaseFn(this.actx.currentTime);
 									if (this.notesSF[ch][n] && this.notesSF[ch][n].isRealRelease) {
 										this.notesSF[ch][n] = null;
 									}
 								}
-							}, 400); // Поставим 400 мс для надежности, чтобы секвенсор успел сообразить
+							}, 400); // Let’s set it to 400 ms to be safe, so the sequencer has time to process it.
 						}
 
 					}).catch(err => {
-						console.error("LiteWebSynthCore: Критическая ошибка ленивой загрузки сэмпла ноты:", err);
+						console.error("LiteWebSynthCore: Critical error during lazy loading of a note sample:", err);
 						this.notesSF[ch][n] = null;
 					});
 				}

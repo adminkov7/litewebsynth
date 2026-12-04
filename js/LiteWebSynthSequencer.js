@@ -16,7 +16,12 @@
 
 "use strict";
 
-
+/**
+ * Map of target stem tracks enabled for AI audio-to-MIDI transcription or procedural generation.
+ *
+ * @since 1.1.2
+ * @type {{Vocals: boolean, Bass: boolean, Keyboards: boolean, Drums: boolean}}
+ */
 const selectedImportTracks = {
   Vocals: true,
   Bass: true,
@@ -24,19 +29,85 @@ const selectedImportTracks = {
   Drums: true
 };
 
+/**
+ * XML namespace URI used for dynamically creating SVG piano roll elements.
+ *
+ * @since 1.0.0
+ * @type {string}
+ */
 const svgns = "http://www.w3.org/2000/svg";
 
+/**
+ * Parsed Standard MIDI File (SMF) object representing the active composition.
+ *
+ * @since 1.0.0
+ * @type {Object|undefined}
+ */
 var midiFile;
 
+/**
+ * Collection of validation and structural warning messages detected in the active MIDI file.
+ *
+ * @since 1.0.0
+ * @type {Array<string>}
+ */
 var errMidi = [];
 
+/**
+ * Horizontal zoom multiplier for the piano roll grid and timeline ruler (0.25 to 4).
+ *
+ * @since 1.0.0
+ * @type {number}
+ */
 var scale = 1;
 
+/**
+ * Indicates whether the user is actively dragging the main piano roll playhead pointer.
+ *
+ * @since 1.0.0
+ * @type {boolean}
+ */
 var ptrTimeIsDragging = false;
-var ptrTimeStartX, ptrTimeInitLeft;
 
+/**
+ * Initial cursor X-coordinate when a drag gesture begins on the piano roll playhead.
+ *
+ * @since 1.0.0
+ * @type {number|null|undefined}
+ */
+var ptrTimeStartX;
+
+/**
+ * Initial left CSS offset (in pixels) of the piano roll playhead when dragging starts.
+ *
+ * @since 1.0.0
+ * @type {number|null|undefined}
+ */
+var ptrTimeInitLeft;
+
+/**
+ * Indicates whether the user is actively dragging the VexFlow sheet music playhead pointer.
+ *
+ * @since 1.0.0
+ * @type {boolean}
+ */
 var ptrTimeStaveIsDragging = false;
-var ptrTimeStaveStartX, ptrTimeStaveInitLeft;
+
+/**
+ * Initial cursor X-coordinate when a drag gesture begins on the VexFlow score playhead.
+ *
+ * @since 1.0.0
+ * @type {number|null|undefined}
+ */
+var ptrTimeStaveStartX;
+
+/**
+ * Initial left CSS offset (in pixels) of the VexFlow score playhead when dragging starts.
+ *
+ * @since 1.0.0
+ * @type {number|null|undefined}
+ */
+var ptrTimeStaveInitLeft;
 
 /**
  * Tracks whether unsaved edits exist on the active piano roll canvas.
@@ -60,19 +131,108 @@ var changedDataParams = {
   scrollLeft: 0
 };
 
+/**
+ * Top timeline ruler canvas element (`#canvas_scale_part2`).
+ *
+ * @since 1.0.0
+ * @type {HTMLCanvasElement|undefined}
+ */
 var cnvScale;
+
+/**
+ * Left vertical 88-key piano keyboard canvas element (`#canvas_rangeNotes_part2`).
+ *
+ * @since 1.0.0
+ * @type {HTMLCanvasElement|undefined}
+ */
 var cnvRange;
+
+/**
+ * Background piano roll grid canvas element (`#canvas_body_part2`).
+ *
+ * @since 1.0.0
+ * @type {HTMLCanvasElement|undefined}
+ */
 var cnvBody;
+
+/**
+ * Interactive SVG overlay element (`#svg_body_part2`) hosting note rectangles, circles, and selection boxes.
+ *
+ * @since 1.0.0
+ * @type {SVGSVGElement|undefined}
+ */
 var svgBody;
 
+/**
+ * SVG `<rect>` element representing the active marquee group selection border.
+ *
+ * @since 1.0.0
+ * @type {SVGRectElement|undefined}
+ */
 var groupBorder;
+
+/**
+ * Indicates whether the user is currently drawing a marquee selection rectangle on the piano roll.
+ *
+ * @since 1.0.0
+ * @type {boolean}
+ */
 var groupBorderDrawing = false;
-var groupBorderStartX, groupBorderStartY;
+
+/**
+ * Starting X-coordinate (in pixels) of a marquee selection drag gesture.
+ *
+ * @since 1.0.0
+ * @type {number|undefined}
+ */
+var groupBorderStartX;
+
+/**
+ * Starting Y-coordinate (in pixels) of a marquee selection drag gesture.
+ *
+ * @since 1.0.0
+ * @type {number|undefined}
+ */
+var groupBorderStartY;
+
+/**
+ * Drag direction orientation (`"left"` or `"right"`) of the marquee selection box.
+ *
+ * @since 1.0.0
+ * @type {string|undefined}
+ */
 var groupBorderCorner;
+
+/**
+ * Cache of SVG note elements currently highlighted inside the marquee selection box.
+ *
+ * @since 1.0.0
+ * @type {Array<SVGElement>}
+ */
 var selNotesCash = [];
 
+/**
+ * 2D rendering context for the timeline ruler canvas (`cnvScale`).
+ *
+ * @since 1.0.0
+ * @type {CanvasRenderingContext2D|undefined}
+ */
 var ctxScale;
+
+/**
+ * 2D rendering context for the vertical piano keyboard canvas (`cnvRange`).
+ *
+ * @since 1.0.0
+ * @type {CanvasRenderingContext2D|undefined}
+ */
 var ctxRange;
+
+/**
+ * 2D rendering context for the background piano roll grid canvas (`cnvBody`).
+ *
+ * @since 1.0.0
+ * @type {CanvasRenderingContext2D|undefined}
+ */
 var ctxBody;
 
 /**
@@ -188,31 +348,147 @@ var arrNotesRecord = [];
 var arrBanksInstr = [];
 
 /**
- * Tools Sequencer
- * @type {Array}
+ * Temporary working buffer for drawing or editing MIDI CC automation curves.
+ *
+ * @since 1.0.0
+ * @type {Array<Object>}
  */
 var arrDraft      = [];
+
+/**
+ * Per-track arrays of Note-On velocity values (MIDI event `0x90`, `param2`).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrVelocity   = [];
+
+/**
+ * Per-track arrays of Channel Volume automation events (MIDI CC 7).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrVolume     = [];
+
+/**
+ * Per-track arrays of Pitch Bend wheel events (MIDI status `0xE0`).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrPitchBend  = [];
+
+/**
+ * Per-track arrays of Stereo Pan position events (MIDI CC 10).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrPanpos     = [];
+
+/**
+ * Per-track arrays of Expression controller events (MIDI CC 11).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrExpression = [];
+
+/**
+ * Per-track arrays of Modulation wheel / vibrato depth events (MIDI CC 1).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrModulation = [];
+
+/**
+ * Per-track arrays of Sustain (Damper) pedal events (MIDI CC 64).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrSustain    = [];
+
+/**
+ * Per-track arrays of Sostenuto pedal events (MIDI CC 66).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrSostenuto  = [];
+
+/**
+ * Per-track arrays of Soft pedal (una corda) events (MIDI CC 67).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrSoftPedal  = [];
+
+/**
+ * Per-track arrays of Stereo Balance controller events (MIDI CC 8).
+ *
+ * @since 1.0.0
+ * @type {Array<Array<Object>>}
+ */
 var arrBalance    = [];
 
+/**
+ * Cumulative duration or tick length accumulator across MIDI tracks.
+ *
+ * @since 1.0.0
+ * @type {number}
+ */
 var sumLength  = 0;
+
+/**
+ * One-based index of the currently selected sequencer track, or an empty string if none is selected.
+ *
+ * @since 1.0.0
+ * @type {number|string}
+ */
 var selTrackNum = "";
 
+/**
+ * Title of the active MIDI composition.
+ *
+ * @since 1.0.0
+ * @type {string}
+ */
 var nameComposition = "";
 
+/**
+ * Guard flag set when interacting with track volume or pan sliders to suppress row selection.
+ *
+ * @since 1.0.0
+ * @type {boolean}
+ */
 var click_sliders = false;
+
+/**
+ * Guard flag set when toggling a track's mute speaker button to suppress row selection.
+ *
+ * @since 1.0.0
+ * @type {boolean}
+ */
 var click_speaker = false;
 
+/**
+ * Active VexFlow musical clef (`"treble"`, `"bass"`, `"alto"`, `"tenor"`, `"soprano"`, `"percussion"`, or `"french"`).
+ *
+ * @since 1.0.0
+ * @type {string}
+ */
 var clef = "treble";
 
+/**
+ * Current playback/recording cursor position measured in MIDI ticks during live recording.
+ *
+ * @since 1.0.0
+ * @type {number}
+ */
 var rec_cur_tick = 0;
 
 /**
@@ -682,7 +958,7 @@ function cnvScaleMenu(e){
     }
 
     if(true == endArray)arrTimeSignature.push(obj);
-    //перезаписать файл
+    // overwrite the file
     if("" !== prm1 && "" !== prm2){
       let data = await saveTempMidi();
       await synth.loadMIDI(data);
@@ -748,7 +1024,7 @@ function cnvScaleMenu(e){
     };
 
     if("" !== selTrackNum){
-      //Вставляем пустой такт для выбранного трека
+      // Insert an empty measure for the selected track
       selectedNotes = svgBody.querySelectorAll(`[fill='#0073AA']`);
       selectedNotes.forEach(function(item, index){
         if("rect" == item.tagName){
@@ -762,13 +1038,13 @@ function cnvScaleMenu(e){
           }
         }
       });
-      //перезаписать файл
+      // overwrite the file
       var data = await saveTempMidi();
       await synth.loadMIDIUrl(data);
       changedData = false;
 
     }else{
-      //Вставляем пустой такт для всех треков
+      // Insert an empty measure for all tracks
       let notes = svgBody.childNodes;
       Array.from(notes).forEach(function(item, index){
         if("rect" == item.tagName){
@@ -782,7 +1058,7 @@ function cnvScaleMenu(e){
           }
         }
       });
-      //перезаписать файл
+      // overwrite the file
       var data = await saveTempMidi();
       await synth.loadMIDIUrl(data);
       changedData = false;
@@ -828,7 +1104,7 @@ function cnvScaleMenu(e){
       }
     }
     if("" !== selTrackNum){
-      //Удаляем ноты для выбранного такта и выбранного трека
+      // Delete notes for the selected measure and the selected track
       selectedNotes = svgBody.querySelectorAll(`[fill='#0073AA']`);
       selectedNotes.forEach(function(item, index){
         if("rect" == item.tagName){
@@ -844,7 +1120,7 @@ function cnvScaleMenu(e){
           }
         }
       });
-      //Правую часть всех нот, выбранного трека сдвигаем влево на один такт
+      // Shift the right-hand portion of all notes in the selected track one measure to the left.
       selectedNotes = svgBody.querySelectorAll(`[fill='#0073AA']`);
       selectedNotes.forEach(function(item, index){
         if("rect" == item.tagName){
@@ -858,12 +1134,12 @@ function cnvScaleMenu(e){
           }
         }
       });
-      //перезаписать файл
+      // overwrite the file
       var data = await saveTempMidi();
       await synth.loadMIDIUrl(data);
       changedData = false;
     }else{
-      //Удаляем ноты для выбранного такта и для всех треков
+      // Delete notes for the selected measure and for all tracks
       let notes = svgBody.childNodes;
       Array.from(notes).forEach(function(item, index){
         if("rect" == item.tagName){
@@ -879,7 +1155,7 @@ function cnvScaleMenu(e){
           }
         }
       });
-      //Правую часть всех нот, всех треков сдвигаем влево на один такт
+      // Shift the right-hand portion of all notes—across all tracks—one bar to the left.
       notes = svgBody.childNodes;
       Array.from(notes).forEach(function(item, index){
         if("rect" == item.tagName){
@@ -893,7 +1169,7 @@ function cnvScaleMenu(e){
           }
         }
       });
-      //перезаписать файл
+      // overwrite the file
       var data = await saveTempMidi();
       await synth.loadMIDIUrl(data);
       changedData = false;
@@ -943,7 +1219,7 @@ function cnvScaleMenu(e){
       }
     }
     if(true == endArray) arrTimeSignature.push(obj);
-    //перезаписать файл
+    // overwrite the file
     if("" !== item6MenuInput.value){
       let data = await saveTempMidi();
       await synth.loadMIDI(data);
@@ -1078,7 +1354,7 @@ function drawNotesStrip(){
   var maxTick = synth.getSongDurationTicks();
 
   cnvScale = document.getElementById("canvas_scale_part2");
-  cnvScale.width = (Math.round((maxTick+ppqn)/12))*scale; //длинна в тиках / 12тиков на 1px
+  cnvScale.width = (Math.round((maxTick+ppqn)/12))*scale; // length in ticks / 12 ticks per 1px
   cnvScale.style.width = cnvScale.width + "px";
 
   ctxScale = cnvScale.getContext("2d");
@@ -1136,7 +1412,7 @@ function drawNotesStrip(){
       }
     }
   });
-  //бемоли - диезы
+  // flats - sharps
   y1 = 0;
   arrRevers.forEach(function(element, index){
     if(-1 == element.indexOf("#")){
@@ -1560,7 +1836,7 @@ function printStave(){
  * @return {Window|null} Reference to the newly opened browser window.
  */
 function popupCenter(url, title, w, h){
-  // Учтите возможность использования двух мониторов
+  // Ability to use two monitors
   const dualScreenLeft = window.screenLeft !== undefined ? window.screenLeft : window.screenX;
   const dualScreenTop = window.screenTop !== undefined ? window.screenTop : window.screenY;
 
@@ -1593,7 +1869,7 @@ function getStaveWidth(){
   let numCurMeasure = 0;
   let allAbsences = 0;
 
-  //Считаем количество смен размера такта
+  // Count the number of time signature changes
   for(let i=0; i < arrMeasures.length-1; i++){
     let numMeasure = arrMeasures[i].measure;
     if(arrMeasures[i].duration && true == getMeasureVexFlow(numMeasure)){
@@ -1601,7 +1877,7 @@ function getStaveWidth(){
     }
   }
 
-  //Считаем количество нот и количество пауз
+  // Count the number of notes and the number of rests
   arrVexFlow.forEach(function(item, idx){
     let notesCount = item[1].split(",").length;
     allNotesCount += notesCount;
@@ -2016,9 +2292,9 @@ function drawVexflow(){
 function ptrTimeDown(e){
   var ptrTime = document.getElementById('ptrTime');
   ptrTimeIsDragging = true;
-  ptrTimeStartX = e.clientX; // начальная координата курсора по X
-  ptrTimeInitLeft = ptrTime.offsetLeft; // начальная позиция элемента по X
-  ptrTime.style.cursor = 'grabbing'; // меняем курсор
+  ptrTimeStartX = e.clientX;            // initial X-coordinate of the cursor
+  ptrTimeInitLeft = ptrTime.offsetLeft; // initial X position of the element
+  ptrTime.style.cursor = 'grabbing';    // changing the cursor
 }
 
 /**
@@ -2031,8 +2307,8 @@ function ptrTimeDown(e){
  */
 function ptrTimeMove(e){
   if (!ptrTimeIsDragging) return;
-  e.preventDefault(); // предотвращаем выделение текста
-  const deltaX = e.clientX - ptrTimeStartX; // вычисляем смещение по X
+  e.preventDefault();                       // prevent text selection
+  const deltaX = e.clientX - ptrTimeStartX; // calculate the X offset
   if(ptrTimeInitLeft + deltaX < 0){
     ptrTime.style.left = 0;
     ptrTimeIsDragging =false;
@@ -2056,7 +2332,7 @@ function ptrTimeUp(e){
   ptrTimeIsDragging = false;
   ptrTimeStartX = null;
   ptrTimeInitLeft = null;
-  ptrTime.style.cursor = 'grab'; // возвращаем курсор
+  ptrTime.style.cursor = 'grab'; // returning the cursor
 }
 
 /**
@@ -2070,9 +2346,9 @@ function ptrTimeUp(e){
 function ptrTimeStaveDown(e){
   var ptrTimeStave = document.getElementById('ptrTimeStave');
   ptrTimeStaveIsDragging = true;
-  ptrTimeStaveStartX = e.clientX; // начальная координата курсора по X
-  ptrTimeStaveInitLeft = ptrTimeStave.offsetLeft; // начальная позиция элемента по X
-  ptrTimeStave.style.cursor = 'grabbing'; // меняем курсор
+  ptrTimeStaveStartX = e.clientX;                 // initial X-coordinate of the cursor
+  ptrTimeStaveInitLeft = ptrTimeStave.offsetLeft; // initial X position of the element
+  ptrTimeStave.style.cursor = 'grabbing';         // changing the cursor
 }
 
 /**
@@ -2085,8 +2361,8 @@ function ptrTimeStaveDown(e){
  */
 function ptrTimeStaveMove(e){
   if (!ptrTimeStaveIsDragging) return;
-  e.preventDefault(); // предотвращаем выделение текста
-  const deltaX = e.clientX - ptrTimeStaveStartX; // вычисляем смещение по X
+  e.preventDefault();                            // prevent text selection
+  const deltaX = e.clientX - ptrTimeStaveStartX; // calculate the X offset
   if(ptrTimeStaveInitLeft + deltaX < 0){
     ptrTimeStave.style.left = 0;
     ptrTimeStaveIsDragging =false;
@@ -2110,7 +2386,7 @@ function ptrTimeStaveUp(e){
   ptrTimeStaveIsDragging = false;
   ptrTimeStaveStartX = null;
   ptrTimeStaveInitLeft = null;
-  ptrTimeStave.style.cursor = 'grab'; // возвращаем курсор
+  ptrTimeStave.style.cursor = 'grab'; // returning the cursor
 }
 
 /**
@@ -2584,12 +2860,9 @@ function getTrackEventsType0(){
     }
   });
 
-  // arr = arr.sort((a, b) => a.channel - b.channel);
-  //  && 11 !== item.subtype && 12 !== item.subtype && 14 !== item.subtype
-
   arr = arr.filter(Boolean);
 
-  //Calculate of the playTick parameter
+  // Calculate of the playTick parameter
   arr.forEach(function(items, index){
     for(let i=0; i <= items.length-1; i++){
       let item = items[i];
@@ -2619,7 +2892,7 @@ function drawNotesSong(){
 
   svgBody.innerHTML = "";
 
-  //Build arrTracksEvents.
+  // Build arrTracksEvents.
   if(false == changedData){
     arrTracksEvents = [];
     if(0 === typeMidi){
@@ -2658,7 +2931,7 @@ function drawNotesSong(){
         if(undefined == arrSoftPedal[i]) arrSoftPedal[i] = [];
         if(undefined == arrBalance[i]) arrBalance[i] = [];
 
-        //for arrTools()------------------------
+        // for arrTools()------------------------
         if(item && 8 == item.type && 14 == item.subtype) {
           let obj = {posX:offset, param1:item.param1, param2:item.param2};
           let found = arrPitchBend[i].some(itm=>{
@@ -2825,7 +3098,7 @@ function drawNotesSong(){
       keys = [];
     }
 
-    //Преобразование массива arrMusicalPart под формат VexFlow.
+    // Converting the `arrMusicalPart` array into the VexFlow format.
     arrMusicalPart.forEach(function(item, index){
       let prm1 = [];  //notes name
       let prm2 = 0;   //notes duration
@@ -3170,7 +3443,7 @@ function drawNote(ch, note, velocity, offset, delta, color, pos_Y){
     stave.className = "staveErrors";
     let strHead = document.getElementById("stave").querySelector('#err_note');
     if(strHead){
-      // Вставка очередной ошибки
+      // Inserting another error
       let errNote = document.createElement("p");
       errNote.setAttribute("style", "margin:0;");
       errNote.innerHTML = error.message;
@@ -3225,7 +3498,7 @@ function insertNote(e){
   if("" === curCh || "" === selTrackNum)return;
 
   if(true == e.altKey){
-    //Insert selNoteStorage note from localStorage
+    // Insert selNoteStorage note from localStorage
     let selNoteStorage = JSON.parse(localStorage.getItem("selNoteStorage"));
 
     let parser = new DOMParser();
@@ -3247,7 +3520,7 @@ function insertNote(e){
       }
     }
 
-    //Definition of minX minY reference point
+    // Definition of minX minY reference point
     let minX =("rect" == selNoteStorage[0].tagName) ?selNoteStorage[0].getAttribute("x") :selNoteStorage[0].getAttribute("cx");
     minX = parseInt(minX);
     let minY =("rect" == selNoteStorage[0].tagName) ?selNoteStorage[0].getAttribute("y") :selNoteStorage[0].getAttribute("cy");
@@ -3275,7 +3548,7 @@ function insertNote(e){
     let deltaY = posY - minY;  //posY - position of cursor //minY - min value "y"/"cy" //deltaY - aprox coord to cursor posY
     let valX;
     let valY;
-    //Bringing notes coordinates to a reference point
+    // Bringing notes coordinates to a reference point
     selNoteStorage.forEach(function(item, idx){
       if(("rect" == item.tagName)){
         valX = parseInt(item.getAttribute("x"));
@@ -3293,7 +3566,7 @@ function insertNote(e){
         valY += deltaY;
         item.setAttribute("cy", valY);
       }
-      //note number determination
+      // Note number determination
       for(let i=0; i < arrNotesTrack.length; i++){
         if( arrNotesTrack[i] <= valY && valY < arrNotesTrack[i+1]){
           noteNum = arrNotesTrack.length-i;
@@ -3342,7 +3615,7 @@ function insertNote(e){
       break;
     }
   }
-  //update posX position
+  // Update posX position
   let chunk = posX%(Math.round(ppqn/4/12));
   let velocity = "60";
   posX = posX - chunk;
@@ -3385,7 +3658,7 @@ function durationNote(lengthNote){
   let deltaL = 0;
   let deltaR = 0;
 
-  //подгонка lengthNote к длине бита.
+  // Adjusting lengthNote to the bit length.
   if(ppqn*4 <= lengthNote){
     let ties = Math.round(lengthNote / (ppqn*4));
     durationNote = (1 == ties) ?"w" : ties+"w";
@@ -4023,7 +4296,7 @@ async function initializePitchEngine(modelJsonUrl) {
   console.log("Loading and parsing AI model weights");
   const bpInstance = new BasicPitchClass(modelJsonUrl);
 
-  // КРИТИЧЕСКИЙ ШАГ: Ждем, пока внутренний промис модели Spotify полностью разрешится!
+  // CRITICAL STEP: Wait for the Spotify model's internal promise to fully resolve!
   if (bpInstance.model && typeof bpInstance.model.then === 'function') {
     bpInstance.model = await bpInstance.model;
   }
@@ -4177,14 +4450,14 @@ function mergeModelOutputs(outLeft, outRight) {
     const leftMatrix = outLeft[key];
     const rightMatrix = outRight[key];
 
-    // В Basic Pitch матрицы двумерные: [время][нота] или одномерные массивы фреймов.
-    // Нам нужно создать точно такую же структуру и усреднить вероятности.
+    // In Basic Pitch, the matrices are two-dimensional—[time][note]—or consist of one-dimensional arrays of frames.
+    // We need to create an identical structure and average the probabilities.
     if (Array.isArray(leftMatrix)) {
       merged[key] = leftMatrix.map((row, i) => {
         if (row instanceof Float32Array) {
           const newRow = new Float32Array(row.length);
           for (let j = 0; j < row.length; j++) {
-            // Среднее арифметическое уверенности нейросети
+            // Arithmetic mean of the neural network's confidence
             newRow[j] = (row[j] + rightMatrix[i][j]) / 2;
           }
           return newRow;
@@ -4532,19 +4805,19 @@ async function runAiMusicComposer(selectedStyle, inferenceMode, separationEngine
  * @return {Promise<void>}
  */
 async function audioConvert() {
-  // === ВЫХОД ИИ НА СЦЕНУ (Сбор предпочтений и генерация) ===
+  // === AI ENTERS THE STAGE (Preference gathering and generation) ===
   let aiCheckbox = document.getElementById('chb_ai_gen');
   if (aiCheckbox && aiCheckbox.checked) {
-      // 1. Собираем выбранный стиль музыки (радиокнопки)
+      // 1. Assembling the selected style of music (radio buttons)
       let selectedStyle = document.querySelector("input[name='lws_preset']:checked")?.value || "classic";
 
-      // 2. Собираем режим инференса (Monophonic / Polyphonic)
+      // 2. Configuring the inference mode (Monophonic / Polyphonic)
       let inferenceMode = document.querySelector("input[name='inferenceMode']:checked")?.value || "Monophonic";
 
-      // 3. Собираем тип движка разделения (Fast / HQ)
+      // 3. Selecting the segmentation engine type (Fast / HQ)
       let separationEngine = document.querySelector("input[name='separationEngine']:checked")?.value || "Fast";
 
-      // 4. Собираем карту активных целевых треков
+      // 4. Compiling a map of active target tracks
       let targetTracks = {
           Vocals: document.getElementById("targetTrack1")?.checked || false,
           Bass: document.getElementById("targetTrack2")?.checked || false,
@@ -4552,7 +4825,7 @@ async function audioConvert() {
           Drums: document.getElementById("targetTrack4")?.checked || false
       };
 
-      // Если вообще ничего не выбрано, по умолчанию активируем Keyboards
+      // If nothing at all is selected, we activate Keyboards by default.
       if (!targetTracks.Vocals && !targetTracks.Bass && !targetTracks.Keyboards && !targetTracks.Drums) {
           targetTracks.Keyboards = true;
       }
@@ -4561,9 +4834,9 @@ async function audioConvert() {
       document.getElementById("progressDivAudio").style.visibility = "visible";
       logImportMessage(`AI: Initialize composer. Style [${selectedStyle.toUpperCase()}]...`, "info");
 
-      // Запуск генератора с передачей всех собранных параметров интерфейса
+      // Launching the generator while passing all collected interface parameters
       await runAiMusicComposer(selectedStyle, inferenceMode, separationEngine, targetTracks);
-      return; // Полностью блокируем работу со стандартными файлами
+      return; // We completely block interaction with standard files.
   }
   // ========================================================
 
@@ -4577,7 +4850,7 @@ async function audioConvert() {
   };
 
   try {
-    // 1. Проверяем наличие выбранного файла в инпуте
+    // 1. Checking for the presence of a selected file in the input
     let fileInput = document.getElementById("lws-file-input");
     if (!fileInput || fileInput.files.length === 0) {
       alert("Please select audio file first.");
@@ -4587,7 +4860,7 @@ async function audioConvert() {
     document.getElementById("messagesImportAudio").innerHTML = "";
     document.getElementById("progressDivAudio").style.visibility = "visible";
 
-    // Забираем локальный файл
+    // Retrieving a local file
     let fileToConvert = fileInput.files[0];
     logImportMessage(`Start file conversion: ${fileToConvert.name}...`, "info");
 
@@ -4596,19 +4869,19 @@ async function audioConvert() {
 
     let progressBar = document.getElementById("progressBarAudio");
 
-    // 3. Декодируем локальный файл в AudioBuffer
+    // 3. Decoding a local file into an AudioBuffer
     let fullAudioBuffer = await loadAndDecodeAudio(fileToConvert);
 
-    // 4. Нарезаем большой аудиофайл на 3-минутные чанки (180 секунд)
+    // 4. Split a large audio file into 3-minute chunks (180 seconds)
     let chunks = splitBufferIntoChunks(fullAudioBuffer, 180);
     let allMidiNotes = [];
 
     let userMinLenInFrames = Math.round(audioMidiParams.minimumNoteLengthMs / 11.6);
 
-    // Импортируем ОДНОВРЕМЕННО обе функции из вашего локального toMidi.js
+    // We import BOTH functions simultaneously from your local toMidi.js
     let { outputToNotesPoly, noteFramesToTime } = await import('./spotify/toMidi.js');
 
-    // 5. ОСНОВНОЙ ЦИКЛ ОБРАБОТКИ ЧАНКОВ (обновлено)
+    // 5.MAIN CHUNK PROCESSING CYCLE
     for (let i = 0; i < chunks.length; i++) {
       const currentChunk = chunks[i];
       const isStereo = currentChunk.numberOfChannels >= 2;
@@ -4618,38 +4891,37 @@ async function audioConvert() {
       let processedMatrices;
 
       if (isStereo) {
-        // Раздельная обработка каналов и усреднение результатов
+        // Separate channel processing and averaging of results
         const leftRaw = (await fastConvertToMono22050(currentChunk, 0)).getChannelData(0);
         const rightRaw = (await fastConvertToMono22050(currentChunk, 1)).getChannelData(0);
 
         const leftOut = await runLocalBasicPitchInference(leftRaw, bpInstance, progressBar);
         const rightOut = await runLocalBasicPitchInference(rightRaw, bpInstance, progressBar);
 
-        // Функция mergeModelOutputs добавлена ниже
         processedMatrices = mergeModelOutputs(leftOut, rightOut);
       } else {
-        // Моно обработка
+        // Mono processing
         const monoRaw = (await fastConvertToMono22050(currentChunk)).getChannelData(0);
         processedMatrices = await runLocalBasicPitchInference(monoRaw, bpInstance, progressBar);
       }
 
-      // Генерация нот
+      // Sheet music generation
       const { frames, onsets } = processedMatrices;
       const rawNotes = await outputToNotesPoly(
         frames, onsets, audioMidiParams.onsetThreshold, audioMidiParams.frameThreshold,
         userMinLenInFrames, true, audioMidiParams.maxNoteHz, audioMidiParams.minNoteHz
       );
 
-      // Тайминги и фильтрация
+      // Timings and filtering
       let chunkMidiNotes = noteFramesToTime(rawNotes)
         .filter(note => note.amplitude >= audioMidiParams.velocityGate);
 
-      // Добавление в общий список
+      // Adding to the general list
       allMidiNotes.push(...bpInstance.adjustNoteStart(chunkMidiNotes, i * 180));
     }
     logImportMessage("Creating a Multitrack MIDI...", "info");
 
-    // 1. Опрашиваем чекбоксы целевых треков из вашего HTML-интерфейса
+    // 1. We query the checkboxes for the target tracks from your HTML interface
     let activeTracks = [];
     if (document.getElementById("targetTrack1")?.checked) activeTracks.push({ name: "Vocals", channel: 0, minPitch: 55, maxPitch: 127 });
     if (document.getElementById("targetTrack2")?.checked) activeTracks.push({ name: "Bass", channel: 1, minPitch: 0, maxPitch: 50 });
@@ -4661,14 +4933,14 @@ async function audioConvert() {
         activeTracks.push({ name: "Default Track", channel: 0, minPitch: 0, maxPitch: 127 });
     }
 
-    // 2. Инициализация SMF (тип 1) и трека-дирижера trk0 по вашим стандартам
+    // 2. Initialization of an SMF (type 1) and a conductor track (trk0) according to your standards
     let inputPPQN = 480;
     let inputTempoBPM = 120;
     let inputCopyright = "LiteWebSynth AI Triumph 2026";
 
     let smf = new JZZ.MIDI.SMF(1, inputPPQN);
 
-    // Создаем trk0 с мета-параметрами по вашей схеме
+    // We are creating trk0 with meta-parameters according to your schema.
     let trk0 = new JZZ.MIDI.SMF.MTrk();
     trk0.smfCopyright(inputCopyright).smfBPM(inputTempoBPM);
     trk0.tick(0).smfTimeSignature("4/4");
@@ -4679,42 +4951,42 @@ async function audioConvert() {
     let ppq = inputPPQN;
     let secondsPerBeat = 60 / inputTempoBPM;
 
-    // 3. Создаем отдельные MIDI-дорожки trk под каждый выбранный стем
+    // 3. We create separate MIDI tracks (trk) for each selected stem.
     activeTracks.forEach((trackConfig) => {
       let trk = new JZZ.MIDI.SMF.MTrk();
 
-      // На нулевом тике жестко задаем имя, канал и инструмент (Program Change)
+      // At the zero tick, we explicitly set the name, channel, and instrument (Program Change).
       trk.tick(0).smfSeqName(trackConfig.name);
 
-      // Подбираем стандартные General MIDI инструменты на старте
+      // Selecting standard General MIDI instruments at the start
       let gmProgram = 0; // По умолчанию Piano
       if (trackConfig.name === "Vocals")    gmProgram = 52; // Choir Aahs (или синт-вокал)
       if (trackConfig.name === "Bass")      gmProgram = 33; // Electric Bass (finger)
       if (trackConfig.name === "Keyboards") gmProgram = 4;  // Honky-tonk Piano или Rhodes (4/5)
       if (trackConfig.name === "Drums")     gmProgram = 0;  // Для 9 канала это Standard Kit
 
-      // КРИТИЧЕСКИЙ ШАГ: Явно отправляем команду смены инструмента на нужный канал
+      // CRITICAL STEP: Explicitly send a tool-change command to the appropriate channel
       trk.ch(trackConfig.channel).program(gmProgram);
 
-      // Фильтруем ноты ИИ для этой дорожки по диапазону частот и свойству pitch_midi
+      // We filter the AI-generated notes for this track based on their frequency range and the `pitch_midi` property.
       let trackNotes = allMidiNotes.filter(note => note.pitch_midi >= trackConfig.minPitch && note.pitch_midi <= trackConfig.maxPitch);
 
       logImportMessage(`AI: recorded notes - ${trackNotes.length} on Ch: ${trackConfig.channel}`, "info");
       logImportMessage(`Track created: Ch: ${trackConfig.channel}, Prog: ${gmProgram})`, "success");
 
       trackNotes.forEach(note => {
-        // Вычисляем абсолютную позицию старта и длительность в тиках
+        // Calculate the absolute start position and the duration in ticks
         let notePosX = Math.round((note.startTimeSeconds / secondsPerBeat) * ppq);
         let noteDur = Math.round((note.durationSeconds / secondsPerBeat) * ppq);
         let noteVel = Math.round((note.amplitude || 0.7) * 127);
 
         let safeDur = Math.max(1, noteDur);
 
-        // Использование вашей цепочки методов: явно привязываем канал .ch() к каждой ноте!
+        // Using your method chain: explicitly bind the channel .ch() to each note
         trk.ch(trackConfig.channel).tick(notePosX).note(note.pitch_midi, noteVel, safeDur);
       });
 
-      // Закрываем трек в конце аудиофайла
+      // Ending the track at the end of the audio file
       let totalDurationTicks = Math.round((fullAudioBuffer.duration / secondsPerBeat) * ppq);
       trk.tick(totalDurationTicks).smfEndOfTrack();
 
@@ -4722,11 +4994,11 @@ async function audioConvert() {
     });
 
 
-    // 4. Конвертация в Blob (гарантирует корректную реакцию браузера на клик)
+    // 4. Conversion to a Blob (ensures the browser responds correctly to a click)
     let str = smf.dump();
     let b64 = JZZ.lib.toBase64(str);
 
-    // Декодируем base64 в бинарный массив
+    // Decoding base64 into a binary array
     let byteCharacters = atob(b64);
     let byteNumbers = new Array(byteCharacters.length);
     for (let i = 0; i < byteCharacters.length; i++) {
@@ -4736,7 +5008,7 @@ async function audioConvert() {
     let blob = new Blob([byteArray], {type: "audio/midi"});
     let blobUrl = URL.createObjectURL(blob);
 
-    // 5. Отрисовываем стандартную текстовую ссылку для ручного скачивания
+    // 5. We render a standard text link for manual download
     let linkContainer = document.getElementById("lws-download-container");
     if (!linkContainer) {
       linkContainer = document.createElement("div");
@@ -4749,7 +5021,7 @@ async function audioConvert() {
       }
     }
 
-    // Выводим ссылку с ID для перехвата клика. href ставим на blobUrl как запасной вариант
+    // We output a link with an ID to intercept the click. We set the `href` to `blobUrl` as a fallback.
     linkContainer.innerHTML = `
       <a id="lws-midi-trigger" href="${blobUrl}"
        download="${outputMidiName}"
@@ -4758,22 +5030,22 @@ async function audioConvert() {
       </a>
     `;
 
-    // === ПЕРЕХВАТ КЛИКА ДЛЯ ВЫЗОВА ДИАЛОГОВОГО ОКНА ===
+    // === INTERCEPTING A CLICK TO TRIGGER A DIALOG BOX ===
     document.getElementById("lws-midi-trigger").addEventListener("click", async (e) => {
       // Теперь глушим стандартное поведение для всех браузеров,
       // так как наша функция сама разберется с Firefox/Safari через резервный метод
       e.preventDefault();
 
-      // Вызываем единую функцию сохранения одной строкой!
-      // Она сама поймет, что это MIDI по расширению '.mid', и подставит нужные настройки
+      // We invoke a unified save function in a single line.
+      // It will automatically recognize that this is a MIDI file based on the '.mid' extension and apply the appropriate settings.
       const success = await lwsSaveBlobToFile(blob, outputMidiName);
 
       if (success) {
-        logImportMessage("Файл успешно сохранен!", "success");
+        logImportMessage("File saved successfully!", "success");
       } else {
-        // Сюда код попадет только если пользователь нажал «Отмена»
-        // или произошла критическая ошибка
-        console.log('Файл не был сохранен (отмена или сбой)');
+        // The code will reach this point only if the user has clicked "Cancel"
+        // or a critical error occurred
+        console.log('The file was not saved (cancellation or failure)');
       }
     });
 
@@ -4921,11 +5193,11 @@ function createProgressBar(responseConvert){
 function changeParamsMidiTd(trackName) {
   if (!trackName) return;
 
-  // Находим чекбокс по его имени (Value)
+  // Locate the checkbox by its name (Value)
   const checkbox = document.querySelector(`input[value="${trackName}"]`);
 
   if (checkbox) {
-    // Записываем true (если включен) или false (если выключен)
+    // Enter true (if enabled) or false (if disabled)
     selectedImportTracks[trackName] = checkbox.checked;
 
     console.log(`Track ${trackName} has been modified. Current status:`, selectedImportTracks);
@@ -4982,13 +5254,13 @@ function importAudio(){
   let initialPercent = 0;
 
   progressImportAudio.innerHTML = `
-    <!-- Принудительно передаем стартовый процент в CSS переменную --p -->
+    <!-- Forcefully pass the starting percentage into a CSS variable --p -->
     <div id="progressDivAudio" class="loader6 progress-wrapperAudio" style="--p: ${initialPercent}%;">
 
-      <!-- 1. Сам ползунок прогресс-бара -->
+      <!-- 1. The progress bar slider itself -->
       <progress id="progressBarAudio" max="100" value="${initialPercent}"></progress>
 
-      <!-- 2. Текстовые слои -->
+      <!-- 2. Text layers -->
       <label id="percentAudio" class="text-base">Processed: ${initialPercent}%</label>
       <label id="percentAudio-filled" class="text-filled">Processed: ${initialPercent}%</label>
     </div>
@@ -5022,16 +5294,16 @@ function importAudio(){
   divMsg.setAttribute("style","width:265px;overflow-y: auto;overflow-x: hidden;");
   td4.appendChild(divMsg);
   //---------------------------------------------
-  // 1. ОЧИЩАЕМ ЯЧЕЙКУ: Если td0 уже существовал, принудительно стираем всё старое содержимое
+  // 1.CLEARING THE CELL: If td0 already existed, forcibly erase all its previous content
   td0.innerHTML = '';
 
-  // 2. Создаем один единственный контейнер div0 с жесткими размерами под вашу таблицу
+  // 2. We create a single container, `div0`, with fixed dimensions to accommodate the table.
   let div0 = document.createElement("div");
   div0.style.cssText = 'width: 110px; height: 75px; display: flex; flex-direction: column; box-sizing: border-box;';
 
-  // 3. Создаем интерактивную зону-кнопку (label)
+  // 3. Creating an interactive button area (label)
   const uploadZone = document.createElement('label');
-  uploadZone.id = 'lws-drop-zone'; // Присваиваем ID для будущих эффектов
+  uploadZone.id = 'lws-drop-zone'; // Assign an ID for future effects
   uploadZone.style.cssText = `
     flex-grow: 1;
     border: 1px dashed #2c313c;
@@ -5046,27 +5318,27 @@ function importAudio(){
     box-sizing: border-box;
   `;
 
-  // 4. Создаем иконку стрелочки (черную)
+  // 4. Creating an arrow icon (black)
   const icon = document.createElement('div');
   icon.id = "icon_download_audio";
   icon.innerText = '⇪';
   icon.style.cssText = 'font-size: 24px; color: #000000; margin-bottom: 4px; font-weight: bold;';
 
-  // 5. Создаем текстовый ярлык (черный, с важным ID)
+  // 5. Creating a text label (black, with an ID)
   const uploadText = document.createElement('div');
   uploadText.id = 'import_fileLabel';
   uploadText.innerText = 'IMPORT WAV/MP3';
   uploadText.style.cssText = 'font-size: 11px; color: #000000; font-weight: bold; text-align: center; padding: 0 5px;';
 
-  // 6. Создаем скрытый инпут для выбора файла
+  // 6. Creating a hidden input for file selection
   const fileInput = document.createElement('input');
-  fileInput.id = 'lws-file-input'; // Этот ID нужен для обработки события выбора файла
+  fileInput.id = 'lws-file-input'; // This ID is required for handling the file selection event.
   fileInput.type = 'file';
   fileInput.accept = 'audio/*';
   fileInput.style.display = 'none';
 
-  // 7. СБОРКА: Соединяем элементы строго по цепочке, без дублирования
-  uploadZone.append(icon, uploadText, fileInput); // Вкладываем иконку, текст и инпут в label
+  // 7. ASSEMBLY: Connect the elements strictly in a sequence, without duplication.
+  uploadZone.append(icon, uploadText, fileInput); // Place the icon, text, and input inside a label.
 
   let divAI = document.createElement("div");
   divAI.style.cssText = 'width: 110px;height: 75px;display: flex;box-sizing: border-box;align-content: center;flex-wrap: wrap;flex-grow: 1;border: 1px dashed rgb(44, 49, 60);background: rgb(195, 195, 195);border-radius: 4px;margin-top: 4px';
@@ -5085,12 +5357,12 @@ function importAudio(){
   td0.appendChild(div0);
   td0.appendChild(divAI);
 
-  // 8. Прикрепляем ячейку к строке (как в вашей исходной верстке)
+  // 8. Attach the cell to the row (as in your original layout)
   tr2.appendChild(td0);
 
-  // Навешиваем слушатель на динамически созданный инпут
+  // Attaching a listener to a dynamically created input
   fileInput.addEventListener("change", function(e) {
-    const file = e.target.files[0]; // Берем сам выбранный файл
+    const file = e.target.files[0]; // We take the selected file itself
     if (!file) return;
 
     let tuningPanel = document.getElementById("midi-tuning-panel");
@@ -5098,51 +5370,51 @@ function importAudio(){
 
     const btnRequest = document.getElementById("btn_request_audioConvert");
 
-    // 1. Создаем временный аудио-тег для проверки длительности (макс 20 минут = 1200 секунд)
+    // 1. We create a temporary audio tag to check the duration (max 20 minutes = 1200 seconds)
     const audioUrl = URL.createObjectURL(file);
     const audioVerify = new Audio(audioUrl);
 
-    // Меняем текст на кнопке на статус проверки
+    // Change the button text to the verification status
     uploadText.innerText = "CHECKING...";
-    uploadText.style.color = "#ff9900"; // Временно красим в оранжевый
+    uploadText.style.color = "#ff9900"; // Temporarily painting it orange
 
     audioVerify.onloadedmetadata = () => {
-      URL.revokeObjectURL(audioUrl); // Сразу освобождаем оперативную память
+      URL.revokeObjectURL(audioUrl); // Immediately free up RAM
 
       if (audioVerify.duration > 20 * 60) {
         uploadText.innerText = "ERR: OVER 20 MIN";
-        uploadText.style.color = "#ff3333"; // Красный цвет ошибки
-        this.value = ""; // Сбрасываем инпут, чтобы файл не застрял
+        uploadText.style.color = "#ff3333";
+        this.value = ""; // Reset the input so the file doesn't get stuck
         if (btnRequest) btnRequest.disabled = true;
         return;
       }
 
-      // 2. Файл валиден — красиво форматируем и обрезаем имя под ширину ячейки (110px)
+      // 2. The file is valid — we format it and truncate the name to fit the cell width (110px)
       const maxChars = 12;
       let displayName = file.name;
       if (displayName.length > maxChars) {
-        // Отрезаем начало и конец, склеивая троеточием (например: "track_sm...mp3")
+        // Cut off the beginning and the end, joining the remaining parts with an ellipsis (for example: "track_sm...mp3")
         displayName = displayName.substring(0, 5) + "..." + displayName.substring(displayName.length - 4);
       }
 
-      // 3. Выводим имя файла на кнопку
+      // 3. Display the filename on the button
       uploadText.innerText = displayName.toUpperCase();
-      uploadText.style.color = "#205B5C"; // Применяем ваш красивый темно-бирюзовый цвет успеха
-      icon.innerText = "✓"; // Меняем стрелочку на галочку успеха
+      uploadText.style.color = "#205B5C";
+      icon.innerText = "✓"; // Replacing the arrow with a checkmark of success
       icon.style.color = "#205B5C";
 
-      // 4. Активируем кнопку "Request" на вашей панели импорта
+      // 4. Click the "Request" button on the import panel.
       if (btnRequest) {
         btnRequest.disabled = false;
         btnRequest.style.cursor = "pointer";
       }
 
-      // Сохраняем файл в глобальное окно браузера.
-      // Наша циклическая функция расчленения заберет его отсюда при нажатии на Request
+      // We save the file to the global browser window.
+      // The cyclical partitioning function will remove it from here when "Request" is pressed.
       window.lwsSelectedAudioFile = file;
     };
 
-    // Обработчик на случай, если файл битый или это не аудио
+    // Handler for cases where the file is corrupt or not an audio file
     audioVerify.onerror = () => {
       uploadText.innerText = "BAD AUDIO";
       uploadText.style.color = "#ff3333";
@@ -5151,47 +5423,47 @@ function importAudio(){
     };
   });
 
-  // --- ДОБАВЛЯЕМ ПОДДЕРЖКУ DRAG & DROP ДЛЯ ЗОНЫ ЗАГРУЗКИ ---
+  // --- ADDING DRAG & DROP SUPPORT FOR THE UPLOAD AREA ---
   window.addEventListener("dragover", e => e.preventDefault(), false);
   window.addEventListener("drop", e => e.preventDefault(), false);
 
-  // 1. Запрещаем браузеру открывать файл, когда мы только водим мышкой над зоной
+  // 1. We prevent the browser from opening the file when we simply move the mouse over the area.
   uploadZone.addEventListener("dragover", function(e) {
-    e.preventDefault(); // Критически важно: отменяет стандартное поведение Chrome
+    e.preventDefault(); // Overrides Chrome's default behavior
     e.stopPropagation();
-    uploadZone.style.backgroundColor = "#B5B5B5"; // Делаем зону визуально темнее, показывая, что можно бросить файл
+    uploadZone.style.backgroundColor = "#B5B5B5"; // We make the area visually darker, indicating that a file can be dropped there.
   });
 
-  // 2. Возвращаем цвет обратно, если пользователь передумал и увёл мышку с файлом
+  // 2. Restore the original color if the user changes their mind and moves the mouse away from the file.
   uploadZone.addEventListener("dragleave", function(e) {
     e.preventDefault();
     e.stopPropagation();
-    uploadZone.style.backgroundColor = "#C3C3C3"; // Возвращаем ваш оригинальный серый цвет
+    uploadZone.style.backgroundColor = "#C3C3C3";
   });
 
-  // 3. Перехватываем момент, когда пользователь ОТПУСТИЛ мышку и бросил файл в ячейку
+  // 3. We capture the moment when the user releases the mouse and drops a file into a cell.
   uploadZone.addEventListener("drop", function(e) {
-    e.preventDefault(); // Критически важно: отменяет открытие файла в новой вкладке Chrome
+    e.preventDefault(); // Prevents files from opening in a new Chrome tab
     e.stopPropagation();
-    uploadZone.style.backgroundColor = "#C3C3C3"; // Возвращаем цвет
+    uploadZone.style.backgroundColor = "#C3C3C3";
 
-    // Забираем файлы из события перетаскивания (DataTransfer)
+    // Retrieving files from a drag-and-drop event (DataTransfer)
     const dt = e.dataTransfer;
     const files = dt.files;
 
     if (files.length > 0) {
-      const file = files[0]; // Берем первый перетащенный файл
+      const file = files[0]; // Take the first dragged-and-dropped file
 
-      // Проверяем, что это действительно аудиофайл, а не картинка или архив
+      // We verify that it is indeed an audio file, and not an image or an archive.
       if (!file.type.startsWith("audio/")) {
         uploadText.innerText = "NOT AUDIO!";
         uploadText.style.color = "#ff3333";
         return;
       }
 
-      // НАПРАВЛЯЕМ ФАЙЛ В ВАШУ ГОТОВУЮ ЛОГИКУ ПРОВЕРКИ
-      // Мы создаем искусственное событие, имитирующее выбор через проводник,
-      // чтобы сработал ваш красивый слушатель с проверкой 20 минут и сокращением имени:
+      // SEND THE FILE TO THE EXISTING VALIDATION LOGIC
+      // We create an artificial event that simulates a choice via a conduit,
+      // to ensure your elegant listener—which includes a 20-minute check and name shortening—works as intended:
 
       const mockEvent = {
         target: {
@@ -5203,7 +5475,7 @@ function importAudio(){
     }
   });
 
-  // Вспомогательная изолированная функция проверки (код, который вы писали для клика)
+  // An auxiliary, isolated validation function (the code you wrote for the click)
   function triggerFileValidation(file) {
     const btnRequest = document.getElementById("btn_request_audioConvert");
     const audioUrl = URL.createObjectURL(file);
@@ -5240,7 +5512,7 @@ function importAudio(){
         btnRequest.style.cursor = "pointer";
       }
 
-      window.lwsSelectedAudioFile = file; // Сохраняем в глобальную память для расчленения
+      window.lwsSelectedAudioFile = file; // Saving to global memory for partitioning
     };
 
     audioVerify.onerror = () => {
@@ -5461,7 +5733,7 @@ function createMidiTuningPanel() {
   panel.style.lineHeight = '1.1';
   panel.style.userSelect = 'none';
 
-  // ДОБАВЛЯЕМ КРАСИВЫЙ ЗАГОЛОВОК ГРУППЫ
+  // ADDING A GROUP HEADING
   const mainTitle = document.createElement('div');
   mainTitle.innerText = 'MIDI ADVANCED TUNING';
   mainTitle.style.cssText = 'grid-column: 1 / span 2; text-align: center; font-weight: bold; color: #777; letter-spacing: 1px; font-size: 10px; margin-top: 2px;';
@@ -5481,7 +5753,7 @@ function createMidiTuningPanel() {
     row.style.display = 'flex';
     row.style.flexDirection = 'column';
     row.style.justifyContent = 'center';
-    row.style.height = '22px'; // Немного уплотнили, чтобы заголовок точно влез
+    row.style.height = '22px';
 
     const header = document.createElement('div');
     header.style.display = 'flex';
@@ -5536,11 +5808,11 @@ function createMidiTuningPanel() {
   presets.innerHTML = "presets";
   panel.appendChild(presets);
 
-  // СОЗДАЕМ КОНТЕЙНЕР ДЛЯ РАДИОКНОПОК
+  // CREATE A CONTAINER FOR RADIO BUTTONS
   const presetsRow = document.createElement('div');
   presetsRow.style.cssText = 'grid-column: 1 / span 2; display: flex; justify-content: space-between; align-items: center; font-size: 12px; border-top: 1px solid #eee;';
   panel.appendChild(presetsRow);
-  // Данные для конфигурации кнопок
+  // Data for button configuration
   const presetsData = [
     { id: 'p-classic', val: 'classic', text: 'Classic', chk: true },
     { id: 'p-rock',    val: 'rock',    text: 'Rock',    chk: false },
@@ -5548,7 +5820,7 @@ function createMidiTuningPanel() {
     { id: 'p-folk',    val: 'folk',    text: 'Folk',    chk: false }
   ];
 
-  // Циклом создаем каждую радиокнопку с её текстом
+  // We use a loop to create each radio button along with its text.
   presetsData.forEach(p => {
     const label = document.createElement('label');
     label.style.cssText = 'display: flex; align-items: center; gap: 2px; cursor: pointer; color: #444; font-weight: bold;font-size:12px;';
@@ -5568,7 +5840,7 @@ function createMidiTuningPanel() {
     label.appendChild(txt);
     presetsRow.appendChild(label);
   });
-  // 1. Карта значений пресетов, адаптированная под диапазоны слайдеров
+  // 1. A map of preset values, adapted for slider ranges
   const lwsPresetsConfig = {
     classic: { onset: 0.50, frame: 0.30, len: 60,  gate: 0.00, lcut: 30,  hcut: 4000 },
     rock:    { onset: 0.60, frame: 0.35, len: 80,  gate: 0.10, lcut: 70,  hcut: 3500 },
@@ -5576,14 +5848,14 @@ function createMidiTuningPanel() {
     folk:    { onset: 0.40, frame: 0.45, len: 60,  gate: 0.00, lcut: 60,  hcut: 5000 }
   };
 
-  // 2. Слушаем переключение радиокнопок
+  // 2. Listening for radio button toggles
   presetsRow.addEventListener('change', function(e) {
     if (e.target.name !== 'lws_preset') return;
 
     const preset = lwsPresetsConfig[e.target.value];
     if (!preset) return;
 
-    // Массив связей между ключами пресета, ID слайдеров и их конфигом
+    // An array of mappings between preset keys, slider IDs, and their configurations
     const links = [
       { key: 'onset', id: 'lws-onset', short: 'onset', hz: false },
       { key: 'frame', id: 'lws-frame', short: 'frame', hz: false },
@@ -5601,7 +5873,7 @@ function createMidiTuningPanel() {
       const val = preset[link.key];
       input.value = val; // Двигаем ползунок
 
-      // Обновляем текстовую цифру рядом, сохраняя логику вашего плагина
+      // We update the text-based number alongside it, while maintaining the plugin's logic.
       if (link.hz === ' kHz') {
         label.innerText = (val / 1000).toFixed(1) + link.hz;
       } else if (link.hz) {
@@ -5612,7 +5884,7 @@ function createMidiTuningPanel() {
         label.innerText = val;
       }
 
-      // Программный вызов события, чтобы обновились глобальные переменные плагина
+      // Programmatic event invocation to update the plugin's global variables
       input.dispatchEvent(new Event('input'));
     });
   });
@@ -5637,11 +5909,11 @@ function logImportMessage(text, type = 'info') {
   msg.innerHTML = text;
 
   if (type === 'error') {
-    msg.style.color = "#ff3333"; // Красный для ошибок
+    msg.style.color = "#ff3333"; // Red for errors
   } else if (type === 'success') {
-    msg.style.color = "#205B5C"; // Темно-бирюзовый для успеха
+    msg.style.color = "#205B5C"; // Dark turquoise for success
   } else {
-    msg.style.color = "#828463"; // Серо-оливковый дефолтный цвет для инфо-статусов
+    msg.style.color = "#828463"; // Default gray-olive color for info statuses
   }
 
   msgCell.appendChild(msg);
@@ -5664,7 +5936,7 @@ async function runLocalBasicPitchInference(audioData, bpInstance, progressBar) {
   const contours = [];
 
   console.log("Length of the sample array passed to the AI:", audioData.length);
-  // Проверяем, что в массиве есть хоть какие-то звуковые данные (не все нули)
+  // We check that the array contains at least some audio data (i.e., not all zeros).
   const hasAudioContent = audioData.some(sample => sample !== 0);
   console.log("The audio data contains sound:", hasAudioContent);
 
@@ -5684,7 +5956,7 @@ async function runLocalBasicPitchInference(audioData, bpInstance, progressBar) {
         document.getElementById('percentAudio').textContent = fullText;
         document.getElementById('percentAudio-filled').textContent = fullText;
 
-        //Двигаем границу смены цвета букв вслед за полоской
+        // Move the boundary for the letter color change along with the bar
         const wrapper = document.querySelector('.progress-wrapperAudio');
         wrapper.style.setProperty('--p', `${currentPct}%`);
       }
@@ -5704,7 +5976,7 @@ async function runLocalBasicPitchInference(audioData, bpInstance, progressBar) {
  * @return {Array<Object>} Monophonic filtered note array.
  */
 function filterMonophonicNotes(notes) {
-  // Сортируем ноты по времени их появления
+  // We sort the notes by the time they appear
   notes.sort((a, b) => a.start_time - b.start_time);
 
   const filtered = [];
@@ -5719,11 +5991,11 @@ function filterMonophonicNotes(notes) {
 
     const lastEventEnd = lastNote.start_time + lastNote.duration;
 
-    // Если ноты накладываются друг на друга по времени
+    // If notes overlap in time
     if (currentNote.start_time < lastEventEnd) {
-      // Оставляем ту, у которой выше динамическая громкость (velocity)
+      // We keep the one with the higher dynamic volume (velocity).
       if (currentNote.velocity > lastNote.velocity) {
-        // Заменяем прошлую ноту текущей, более сильной
+        // We replace the previous note with the current, stronger one.
         filtered[filtered.length - 1] = currentNote;
         lastNote = currentNote;
       }

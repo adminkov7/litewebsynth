@@ -1,10 +1,10 @@
 (function(global) {
     var MidiClass = function() {
-        // Задаем структуру заголовка пошагово, чтобы избежать ошибок парсера
+        // We define the header structure step by step to avoid parser errors.
         this.header = {};
         this.header.name = "";
         this.header.bpm = 120;
-        this.header.timeSignature = [4, 4]; // Музыкальный размер 4/4
+        this.header.timeSignature = [4, 4]; // 4/4 time signature
         this.header.tracks = [];
 
         this.tracks = [];

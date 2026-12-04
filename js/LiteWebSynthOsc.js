@@ -47,14 +47,14 @@ const OscConfig = {
 
   drawCurve: 'gen',  // gen|mod|smpl
 
-  // Новые параметры чувствительности ползунков
-  scaleX: 3,  // По умолчанию средний масштаб (fftSize = 1024)
-  scaleY: 0,  // По умолчанию исходная вертикальная чувствительность (1:1)
+  // New sensitivity settings for sliders
+  scaleX: 3,  // Default is medium scale (fftSize = 1024)
+  scaleY: 0,  // Default initial vertical sensitivity (1:1)
 
-  // Новые параметры для навигации по сэмплу
-  sampleScrollX: 0,         // Текущее смещение просмотра (в отсчетах PCM)
-  isDraggingSample: false,  // Флаг удержания мыши для скролла
-  lastMouseX: 0,            // Последняя координата X мыши для расчета дельты
+  // New options for sample navigation
+  sampleScrollX: 0,         // Current playback offset (in PCM samples)
+  isDraggingSample: false,  // Mouse-hold flag for scrolling
+  lastMouseX: 0,            // Last X-coordinate of the mouse for delta calculation
 
   ram: {
     history: [], maxLength: 180, maxPeak: 0, lastUsed: 0, delta: 0,
@@ -70,17 +70,17 @@ const OscConfig = {
  * @return {void}
  */
 function resetOscillographState() {
-  // 1. Возвращаем ползунки в дефолтное состояние, как при первой загрузке
-  OscConfig.scaleX = 3; // Сброс на fftSize = 1024
-  OscConfig.scaleY = 0; // Сброс амплитуды на 1:1
+  // 1. Reset the sliders to their default state, just as they were upon initial load
+  OscConfig.scaleX = 3; // Reset to fftSize = 1024
+  OscConfig.scaleY = 0; // Amplitude reset to 1:1
 
-  // Синхронизируем физическое положение ползунков в HTML, если они есть на экране
+  // Synchronizing the physical position of sliders in HTML
   const sliderX = document.getElementById('scaleX');
   const sliderY = document.getElementById('scaleY');
   if (sliderX) sliderX.value = 3;
   if (sliderY) sliderY.value = 0;
 
-  // 2. Полностью вычищаем историю и пики RAM-монитора (sw5)
+  // 2. Completely clear the history and spikes in the RAM monitor (sw5)
   OscConfig.ram.history = [];
   OscConfig.ram.maxPeak = 0;
   OscConfig.ram.lastUsed = 0;
@@ -91,15 +91,15 @@ function resetOscillographState() {
   OscConfig.ram.lastText = " 0.0Mb";
   OscConfig.ram.lastColor = "#CACACA";
 
-  // 3. Если прибор включен и работает в режиме живого звука, принудительно обновляем fftSize в ядре
+  // 3. If the device is on and operating in live sound mode, we force an update of `fftSize` in the kernel.
   if (OscConfig.isPowerOn && OscConfig.currentMode === 'sw0') {
     const synth = OscConfig.synth;
     const analyzer = synth && synth.getAnalyzerMain ? synth.getAnalyzerMain() : null;
     if (analyzer) {
-      analyzer.fftSize = 1024; // Возвращаем базовый размер буфера
+      analyzer.fftSize = 1024; // Restoring the base buffer size
     }
   } else if (!OscConfig.isPowerOn) {
-    // Если прибор был выключен — просто перерисовываем чистую серую сетку off
+    // If the device was turned off, we simply redraw a clean, gray "off" grid.
     gridOscillograph(false);
   }
 }
@@ -121,23 +121,23 @@ function initLiteWebSynthOsc(canvasElement, synthInstance, editorInstance) {
   OscConfig.synth = synthInstance;
   OscConfig.timbreEditor = editorInstance;
 
-  // 1. Устанавливаем статус: прибор изначально выключен
+  // 1. Setting status: the device is initially switched off
   OscConfig.isPowerOn = false;
 
-  // 2. ГАРАНТИРОВАННЫЙ СТАРТ: Отрисовываем выключенный экран (серая сетка, режим off)
+  // 2. GUARANTEED START: Render the screen in its off state (gray grid, 'off' mode)
   gridOscillograph(false);
 
-  // Отключаем контекстное меню на канвасе, чтобы правая кнопка мыши работала как скролл
+  // Disable the context menu on the canvas so that the right mouse button functions as a scroll control.
   canvasElement.oncontextmenu = function(e) { e.preventDefault(); };
 
   canvasElement.addEventListener('mousedown', function(e) {
-    // Включаем скролл ТОЛЬКО в режиме сэмпла и если прибор ВКЛЮЧЕН
+    // Enable scrolling ONLY in sample mode and only if the device is ON
     if (OscConfig.isPowerOn && OscConfig.currentMode !== 'sw0' && OscConfig.currentMode !== 'sw5' && OscConfig.drawCurve === 'smpl') {
-      // Скроллим либо правой кнопкой (button === 2), либо левой, но с зажатым Shift
+      // Scroll either by using the right mouse button (button === 2) or by using the left mouse button while holding down the Shift key.
       if (e.button === 2 || e.shiftKey) {
         OscConfig.isDraggingSample = true;
         OscConfig.lastMouseX = e.clientX;
-        canvasElement.style.cursor = 'grabbing'; // Меняем курсор на руку
+        canvasElement.style.cursor = 'grabbing'; // Change the cursor to a hand
         e.preventDefault();
       }
     }
@@ -148,18 +148,18 @@ function initLiteWebSynthOsc(canvasElement, synthInstance, editorInstance) {
       const deltaX = e.clientX - OscConfig.lastMouseX;
       OscConfig.lastMouseX = e.clientX;
 
-      // Нам нужно знать, сколько сэмплов приходится на 1 пиксель при текущем зуме
-      // Это значение мы рассчитаем в drawaSmplesGSXG и сохраним или высчитаем тут.
-      // Для простоты: чем выше масштаб scaleX, тем медленнее (точнее) должен быть скролл
+      // We need to know how many samples there are per pixel at the current zoom level.
+      // We will calculate this value in drawaSmplesGSXG and either store it or compute it here.
+      // The higher the scaleX value, the slower (and thus more precise) the scrolling should be.
       const speedMultiplier = Math.max(1, 10 - OscConfig.scaleX) * 50;
 
-      // Сдвигаем окно просмотра (двигаем мышь вправо -> сэмпл едет влево, т.е. вычитаем дельту)
+      // Shift the viewing window (moving the mouse to the right causes the sample to move to the left; in other words, we subtract the delta)
       OscConfig.sampleScrollX -= deltaX * speedMultiplier;
 
-      // Ограничение слева (не уходить в минус)
+      // Lower bound (do not go below zero)
       if (OscConfig.sampleScrollX < 0) OscConfig.sampleScrollX = 0;
 
-      // Запрашиваем перерисовку кадра
+      // Requesting a frame redraw
       const lineNumber = parseInt(OscConfig.currentMode.replace('sw', ''), 10);
       drawaSmplesGSXG(lineNumber);
     }
@@ -168,29 +168,29 @@ function initLiteWebSynthOsc(canvasElement, synthInstance, editorInstance) {
   window.addEventListener('mouseup', function(e) {
     if (OscConfig.isDraggingSample) {
       OscConfig.isDraggingSample = false;
-      canvasElement.style.cursor = 'pointer'; // Возвращаем стандартный курсор
+      canvasElement.style.cursor = 'pointer'; // Restoring the standard cursor
     }
   });
 
-  // 3. Интерактивный тумблер на самом экране холста
+  // 3. An interactive toggle right on the canvas screen
   canvasElement.onclick = function() {
     if (OscConfig.isPowerOn) {
-      // Клик по включенному экрану -> ВЫКЛЮЧАЕМ
+      // Click on the screen while it’s on -> TURN IT OFF
       OscConfig.isPowerOn = false;
 
-      // Останавливаем анимацию, чтобы не грузить процессор
+      // We stop the animation to avoid putting a load on the processor.
       if (OscConfig.animationFrameId) {
         cancelAnimationFrame(OscConfig.animationFrameId);
         OscConfig.animationFrameId = null;
       }
 
-      // Перерисовываем экран в выключенный режим (false)
+      // Redraw the screen in the off state (false)
       gridOscillograph(false);
     } else {
-      // Клик по выключенному экрану -> ВКЛЮЧАЕМ
+      // Tap on the off screen -> TURN ON
       OscConfig.isPowerOn = true;
 
-      // Перезапускаем сохраненный до этого режим анимации
+      // Restarting the previously saved animation mode
       restartOscLoop();
     }
   };
@@ -207,24 +207,24 @@ function initLiteWebSynthOsc(canvasElement, synthInstance, editorInstance) {
  * @return {void}
  */
 function p_swX_click(mode) {
-  // 1. Приводим входящий ID к единому стандарту (например, если пришло "sw1" от переключателя или текста)
+  // 1. Standardize the incoming ID (for example, if "sw1" is received from a switch or text input)
   const targetMode = mode.startsWith('p_') ? mode.replace('p_', '') : mode;
 
-  // 2. Устанавливаем текущий режим в конфигурацию осциллографа
+  // 2. We set the current mode in the oscilloscope configuration.
   OscConfig.currentMode = targetMode;
 
-  // 3. Синхронизируем визуальное состояние ВСЕХ элементов webaudio-switch в блоке #btns_osc
+  // 3. Synchronize the visual state of ALL `webaudio-switch` elements within the `#btns_osc` block.
   const switches = document.querySelectorAll('#btns_osc webaudio-switch');
   switches.forEach(sw => {
     if (sw.id === targetMode) {
-      // Включаем нужный переключатель (ставим 1, если он вдруг еще не зажат)
+      // Flip the appropriate switch (set it to 1, if it isn’t already in that position)
       if (sw.value != 1) sw.value = 1;
     } else {
-      // Принудительно гасим и сбрасываем все остальные переключатели в группе
+      // Forcefully turn off and reset all other switches in the group
       if (sw.value != 0) sw.value = 0;
     }
   });
-  // 4. Перезапускаем цикл отрисовки холста
+  // 4. Restarting the canvas rendering loop
   restartOscLoop();
 }
 
@@ -252,18 +252,18 @@ function restartOscLoop() {
 function drawLoop() {
   if (!OscConfig.ctx) return;
 
-  // 1. Очищаем canvas и рисуем авторскую сетку-подложку
+  // 1. Clear the canvas and draw the background grid
   gridOscillograph(true);
 
-  // Определяем текущий MIDI стандарт (дефолт GM)
+  // Determining the current MIDI standard (default: GM)
   const currentMidiStandard = typeof standMidi !== 'undefined' ? standMidi : 'GM';
 
-  // 3. Ветвление логики на основе ваших РЕАЛЬНЫХ функций
+  // 3. Logic branching based on functions
   switch (OscConfig.currentMode) {
     case 'sw0':
-      // Отрисовка живого звука
+      // Rendering live sound
       drawLiveAudioWave();
-      // Перезапуск анимации
+      // Restarting the animation
       OscConfig.animationFrameId = requestAnimationFrame(drawLoop);
       break;
 
@@ -271,10 +271,10 @@ function drawLoop() {
     case 'sw2':
     case 'sw3':
     case 'sw4':
-      // Вычисляем номер линии/кнопки (от 1 до 4)
+      // Calculate the line/button number (from 1 to 4)
       const lineNumber = parseInt(OscConfig.currentMode.replace('sw', ''), 10);
 
-      // Режимы SoundFont: рисуем по новой изолированной функции из HTML таблицы
+      // SoundFont modes: rendering via a new, isolated function, using an HTML table4)
       if (currentMidiStandard === 'GS' || currentMidiStandard === 'XG') {
         switch(OscConfig.drawCurve){
           case 'gen':
@@ -293,9 +293,9 @@ function drawLoop() {
       break;
 
     case 'sw5':
-      // Ваша родная функция монитора памяти V8
+      // V8 Memory Monitor Function
       drawRamToOscilloscope();
-      // Перезапуск анимации
+      // Restarting the animation
       OscConfig.animationFrameId = requestAnimationFrame(drawLoop);
       break;
   }
@@ -319,15 +319,15 @@ function parseTableToSFArray() {
   const sfArray = [];
 
   rows.forEach((row) => {
-    // Для каждой строки собираем объект генераторов.
-    // Названия атрибутов data-gen или классов инпутов адаптируйте под ваши реальные (например: .input-attack или data-gen="attackVolEnv")
-    // Ниже приведен универсальный поиск инпутов по их ID/имени/атрибуту внутри текущей строки:
+    // For each row, we assemble an object of generators.
+    // We adapt the names of data-gen attributes or input classes to real ones (for example: .input-attack or data-gen="attackVolEnv")
+    // Universal search for inputs by their ID/name/attribute within the current row:
     const getVal = (genName) => {
-      // Ищем инпут, у которого name, id или класс совпадает с именем генератора SoundFont
+      // We are looking for an input whose name, id, or class matches the name of the SoundFont generator.
       const input = row.querySelector(`input[name="${genName}"], input[id*="${genName}"], input.${genName}`);
       if (input) return input.value;
 
-      // Если это не инпут, а просто текстовая ячейка с атрибутом (например, <td data-gen="attackVolEnv">)
+      // If this is not an input, but rather just a text cell with an attribute (for example, <td data-gen="attackVolEnv">)
       const cell = row.querySelector(`[data-gen="${genName}"]`);
       return cell ? cell.textContent.trim() : undefined;
     };
@@ -344,7 +344,7 @@ function parseTableToSFArray() {
     sfArray.push(layerGenData);
   });
 
-  return sfArray; // Возвращает массив [{delayVolEnv: "0", attackVolEnv: "-12000", ...}, {...}]
+  return sfArray; // Returns an array [{delayVolEnv: "0", attackVolEnv: "-12000", ...}, {...}]
 }
 
 /**
@@ -360,44 +360,44 @@ function gridOscillograph(mode) {
   const canvas = OscConfig.canvas;
   if (!ctx || !canvas) return;
 
-  // Сбрасываем глобальные настройки текста к дефолтным (защита от RAM-монитора)
+  // Resetting global text settings to defaults (protection against RAM monitor)
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  // Создаем ваш фирменный радиальный градиент свечения ЭЛТ-трубки
+  // Creating a radial glow gradient for a CRT tube
   const gradient = ctx.createRadialGradient(90, 90, 40, 90, 90, 120);
 
   if (true === mode) {
-    // Палитра включенного прибора (Благородный бирюзовый эмбиент)
+    // Palette of the device when switched on (turquoise ambient)
     gradient.addColorStop("0", "#3E9495");
     gradient.addColorStop(".9", "#17494A");
     gradient.addColorStop("1", "#5D5D55");
 
-    // Запускаем CSS-анимацию fadein для включения
+    // Triggering the 'fadein' CSS animation to enable it
     canvas.setAttribute("style", "animation:fadein 1s linear 1 normal forwards; position: absolute; top:42px; left:27px; cursor:pointer;");
   } else {
-    // Палитра выключенного, обесточенного прибора (Глубокий серый)
+    // Palette for a switched-off, unpowered device (Deep gray)
     gradient.addColorStop(".9", "#393935");
     gradient.addColorStop("1", "#5D5D55");
 
-    // Статический стиль без анимации для выключенного состояния
+    // Static, non-animated style for the off state
     canvas.setAttribute("style", "position: absolute; top:42px; left:27px; cursor:pointer;");
   }
 
-  // Заливаем холст градиентом подложки
+  // Fill the canvas with a background gradient
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Рисуем сетку строго по вашему авторскому алгоритму
+  // Drawing a grid
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "#5D5D55"; // Фирменный цвет линий сетки
+  ctx.strokeStyle = "#5D5D55";
   ctx.beginPath();
 
-  // Центральная ось X
+  // Central X-axis
   ctx.moveTo(0, canvas.height / 2);
   ctx.lineTo(canvas.width, canvas.height / 2);
 
-  // Горизонтальные линии (вверх и вниз от центра)
+  // Horizontal lines (extending up and down from the center)
   for (let i = canvas.height / 2; i < canvas.height; i = i + 15) {
     ctx.moveTo(0, i); ctx.lineTo(canvas.width, i);
   }
@@ -405,7 +405,7 @@ function gridOscillograph(mode) {
     ctx.moveTo(0, i); ctx.lineTo(canvas.width, i);
   }
 
-  // Вертикальные линии (влево и вправо от центра)
+  // Vertical lines (to the left and right of the center)
   for (let i = canvas.width / 2; i < canvas.width; i = i + 15) {
     ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height);
   }
@@ -431,34 +431,34 @@ function drawLiveAudioWave() {
   const analyzer = synth.getAnalyzerMain ? synth.getAnalyzerMain() : null;
   if (!analyzer) return;
 
-  // Безопасный массив масштабов по горизонтали
+  // Safe horizontally scalable array
   const fftSizes = new Array(4096, 2048, 1024, 512, 256, 128, 64, 32);
 
-  // Применяем масштаб по горизонтали
+  // Applying horizontal scaling
   analyzer.fftSize = fftSizes[OscConfig.scaleX] || 1024;
 
   const bufferLength = analyzer.frequencyBinCount;
   const dataArray = new Uint8Array(bufferLength);
   analyzer.getByteTimeDomainData(dataArray);
 
-  // 1. ДЕТЕКТОР ТИШИНЫ: Проверяем, есть ли живой сигнал в буфере
+  // 1. SILENCE DETECTOR: Checking for an active signal in the buffer
   let isAbsoluteSilence = true;
   for (let i = 0; i < bufferLength; i++) {
-    // Если хотя бы один сэмпл отклонился от центральной оси (128)
-    // больше чем на минимальный порог шума (например, 1), значит сигнал есть
+    // If at least one sample has deviated from the central axis (128)
+    // if it exceeds the minimum noise threshold (for example, 1), then a signal is present
     if (Math.abs(dataArray[i] - 128) > 1) {
       isAbsoluteSilence = false;
-      break; // Сигнал обнаружен, выходим из проверки
+      break; // Signal detected, exiting check mode
     }
   }
 
-  // Если в эфире полная тишина — просто выходим из функции,
-  // не рисуя горизонтальную линию по центру холста
+  // If there is complete silence on the air, simply exit the function,
+  // without drawing a horizontal line across the center of the canvas
   if (isAbsoluteSilence) {
     return;
   }
 
-  // 2. ОТРИСОВКА ЛУЧА (срабатывает только если есть звук)
+  // 2. RAY RENDERING (triggers only if sound is present)
   const amplitudeScales = {
     "-4": 0.15, "-3": 0.3, "-2": 0.5, "-1": 0.75,
      "0": 1.0,
@@ -467,7 +467,7 @@ function drawLiveAudioWave() {
 
   const currentAmpMultiplier = amplitudeScales[OscConfig.scaleY] || 1.0;
 
-  ctx.strokeStyle = 'white'; // Белый авторский луч
+  ctx.strokeStyle = 'white';
   ctx.lineWidth = 1;
   ctx.beginPath();
 
@@ -525,18 +525,18 @@ async function drawaSmplesGSXG(lineNumber) {
 
   if (!table) return;
 
-  // Получаем цвета луча по номеру линии
+  // Get the beam colors based on the line number
   const colors = { 1: "red", 2: "blue", 3: "green", 4: "brown" };
   const color = colors[lineNumber] || "#00E5FF";
 
   ctx.textAlign = 'left';
 
-  // 2. ПАРСИНГ ДАННЫХ ИЗ СТРОКИ ТАБЛИЦЫ ДОМ
+  // 2. Parsing data from a table row
   const tbody = table.querySelector('tbody');
   if (!tbody) return;
   const rows = tbody.querySelectorAll('tr');
 
-  // lineNumber идет от 1 до 4, поэтому индекс строки равен lineNumber - 1
+  // lineNumber ranges from 1 to 4, so the row index is equal to lineNumber - 1
   const row = rows[lineNumber - 1];
   if (!row) return;
 
@@ -544,20 +544,20 @@ async function drawaSmplesGSXG(lineNumber) {
     const height = OscConfig.canvas.height;
     const midY = height / 2;
 
-    // 2. Безопасно извлекаем объект сэмпла из полученных данных dataNote
+    // 2. Safely extract the sample object from the received dataNote data
     const sampleObj = await dataNote.sample;
 
     if (!sampleObj || typeof sampleObj.getAudioData !== 'function') {
-      console.warn("Аудио-данные для выбранной зоны не найдены");
-      // Рисуем заглушку, чтобы канвас не оставался пустым
+      console.warn("No audio data found for the selected zone");
+      // Let’s draw a placeholder so the canvas doesn’t remain empty.
       ctx.fillStyle = '#333';
       ctx.font = '12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Нет аудио данных', width / 2, height / 2);
+      ctx.fillText('No audio data', width / 2, height / 2);
       return;
     }
 
-    // Получаем PCM-данные выбранного сэмпла
+    // We obtain the PCM data for the selected sample
     const pcmData = await sampleObj.getAudioData();
     if (!pcmData || pcmData.length === 0) {
         ctx.clearRect(0, 0, width, height);
@@ -567,45 +567,45 @@ async function drawaSmplesGSXG(lineNumber) {
 
     const totalSamples = pcmData.length;
 
-    // === 1. МАТЕМАТИКА МАСШТАБИРОВАНИЯ X (ЗУМ И СКРОЛЛ) ===
-    // scaleX от 0 (весь сэмпл) до 7 (максимальный зум - 512 отсчетов)
+    // === 1. MATHEMATICS OF X-AXIS SCALING (ZOOM AND SCROLL) ===
+    // scaleX ranges from 0 (the entire sample) to 7 (maximum zoom — 512 samples)
     const baseViewPercent = 0.1; // диапазон: 0.01 - 0.5
     let visibleSamplesCount = Math.floor(totalSamples * baseViewPercent);
 
     if (OscConfig.scaleX > 0) {
-        const minWindow = 512; // Минимальное окно при максимальном зуме (в отсчетах)
+        const minWindow = 512; // Minimum window at maximum zoom (in samples)
         const steps = 7;
 
-        // Экспоненциальный зум от нашей растянутой базы до максимальных 512 отсчетов
+        // Exponential zoom from our extended base up to a maximum of 512 counts
         const factor = Math.pow(minWindow / (totalSamples * baseViewPercent), OscConfig.scaleX / steps);
         visibleSamplesCount = Math.max(minWindow, Math.floor(totalSamples * baseViewPercent * factor));
     }
 
-    // Рассчитываем шаг: сколько отсчетов PCM приходится на 1 пиксель канваса
+    // Calculating the step: how many PCM samples correspond to 1 pixel of the canvas
     const samplesPerPixel = visibleSamplesCount / width;
 
-    // Ограничиваем скролл (sampleScrollX), чтобы экран не улетал за пределы сэмпла
+    // We constrain the scroll (sampleScrollX) so that the screen doesn't move beyond the boundaries of the sample.
     OscConfig.sampleScrollX = Math.max(0, Math.min(OscConfig.sampleScrollX, totalSamples - visibleSamplesCount));
     const startIndex = Math.floor(OscConfig.sampleScrollX);
 
-    // === 2. МАТЕМАТИКА МАСШТАБИРОВАНИЯ Y (АМПЛИТУДА) ===
-    // Используем ваш массив amplitudeScales. Если scaleY вне диапазона, берем 1.0
+    // === 2. MATHEMATICS OF Y-SCALING (AMPLITUDE) ===
+    // We use the amplitudeScales array. If scaleY is out of range, we take 1.0.
     const amplitudeScales = { "-4": 0.15, "-3": 0.3, "-2": 0.5, "-1": 0.75, "0": 1.0, "1": 1.5, "2": 2.0, "3": 3.0, "4": 4.0 };
     const currentAmpMultiplier = amplitudeScales[OscConfig.scaleY] || 1.0;
 
-    // Определяем делитель в зависимости от битности данных (для Float32Array делитель 1)
+    // We determine the divisor based on the data bit depth (for Float32Array, the divisor is 1)
     const amplitudeDivider = (pcmData instanceof Float32Array) ? 1 : 128;
 
-    // Перерисовываем фоновую сетку (бирюзовый экран) перед нанесением графиков
+    // Redraw the background grid (the turquoise screen) before plotting the graphs.
     ctx.clearRect(0, 0, width, height);
     gridOscillograph(true);
-    // === 3. АЛГОРИТМ Peak-to-Peak ОТРИСОВКИ ВОЛНЫ ===
+    // === 3. Peak-to-Peak Waveform Rendering Algorithm ===
     ctx.beginPath();
     ctx.strokeStyle = color;
-    ctx.fillStyle = 'rgba(0, 240, 255, 0.15)'; // Легкая заливка
+    ctx.fillStyle = 'rgba(0, 240, 255, 0.15)';
     ctx.lineWidth = 1;
 
-    // Массивы для хранения верхнего и нижнего контура волны
+    // Arrays for storing the upper and lower wave contours
     const topPoints = [];
     const bottomPoints = [];
 
@@ -630,20 +630,20 @@ async function drawaSmplesGSXG(lineNumber) {
             max = 0;
         }
 
-        // Если мы растягиваем график, переключаемся на точечную отрисовку периода
+        // If we stretch the chart, we switch to a point-based rendering of the period
         if (samplesPerPixel < 3.0) {
-            const sampleIdx = startIndex + Math.floor(x * samplesPerPixel);
-            if (sampleIdx < totalSamples) {
-                const exactVal = pcmData[sampleIdx];
-                min = exactVal;
-                max = exactVal;
-            }
+          const sampleIdx = startIndex + Math.floor(x * samplesPerPixel);
+          if (sampleIdx < totalSamples) {
+            const exactVal = pcmData[sampleIdx];
+            min = exactVal;
+            max = exactVal;
+          }
         }
 
         const normMin = (min / 32768) * currentAmpMultiplier;
         const normMax = (max / 32768) * currentAmpMultiplier;
 
-        // ПРАВИЛЬНАЯ ГЕОМЕТРИЯ: Максимум идет вверх (вычитаем), минимум идет вниз (прибавляем)
+        // The maximum moves upward (we subtract), the minimum moves downward (we add)
         const minY = midY - (normMax * midY);
         const maxY = midY - (normMin * midY);
 
@@ -652,82 +652,81 @@ async function drawaSmplesGSXG(lineNumber) {
     }
 
     if (topPoints.length > 0) {
-        // Начинаем рисовать верхний контур слева направо
-        ctx.moveTo(topPoints[0].x, topPoints[0].y);
-        for (let x = 1; x < topPoints.length; x++) {
-            ctx.lineTo(topPoints[x].x, topPoints[x].y);
-        }
+      // Let’s start drawing the top outline from left to right.
+      ctx.moveTo(topPoints[0].x, topPoints[0].y);
+      for (let x = 1; x < topPoints.length; x++) {
+        ctx.lineTo(topPoints[x].x, topPoints[x].y);
+      }
 
-        // Переходим на нижний контур и ведем его справа налево для замыкания фигуры
-        for (let x = bottomPoints.length - 1; x >= 0; x--) {
-            ctx.lineTo(bottomPoints[x].x, bottomPoints[x].y);
-        }
+      // Move to the lower contour and trace it from right to left to close the shape.
+      for (let x = bottomPoints.length - 1; x >= 0; x--) {
+        ctx.lineTo(bottomPoints[x].x, bottomPoints[x].y);
+      }
 
-        ctx.closePath();
-        ctx.fill();   // Создает объемный силуэт волны
-        ctx.stroke(); // Рисует четкую бирюзовую линию
+      ctx.closePath();
+      ctx.fill();   // Creates a voluminous wave-like silhouette
+      ctx.stroke(); // Draws a clear turquoise line
     }
 
-    // Линейно соединяем верхний контур слева направо
+    // Connect the upper contour linearly from left to right.
     ctx.moveTo(topPoints[0].x, topPoints[0].y);
     for (let x = 1; x < width; x++) {
-        ctx.lineTo(topPoints[x].x, topPoints[x].y);
+      ctx.lineTo(topPoints[x].x, topPoints[x].y);
     }
 
-    // Соединяем нижний контур справа налево, замыкая фигуру
+    // Connect the bottom outline from right to left, closing the shape.
     for (let x = width - 1; x >= 0; x--) {
-        ctx.lineTo(bottomPoints[x].x, bottomPoints[x].y);
+      ctx.lineTo(bottomPoints[x].x, bottomPoints[x].y);
     }
 
     ctx.closePath();
-    ctx.fill();   // Заливаем тело волны полупрозрачным цветом (убирает эффект "точек")
-    ctx.stroke(); // Прорисовываем четкую внешнюю линию контура
+    ctx.fill();   // Fill the body of the wave with a semi-transparent color (this eliminates the "dotted" effect)
+    ctx.stroke(); // Draw a clear outer contour line.
 
-    // === 4. ОТРИСОВКА МАРКЕРОВ ЦИКЛИЧЕСКОЙ ПЕТЛИ (LOOP START / END) ===
+    // === 4. RENDERING OF LOOP START/END MARKERS ===
     const getSmplVal = (smplName) => {
-        // Объект 'row' должен быть определен выше в вашей функции на основе lineNumber
-        const input = row.querySelector(`input[name="${smplName}"], input[id*="${smplName}"], input.${smplName}`);
-        return input ? input.value : undefined;
+      const input = row.querySelector(`input[name="${smplName}"], input[id*="${smplName}"], input.${smplName}`);
+      return input ? input.value : undefined;
     };
 
-    // Забираем значения и принудительно приводим к числам для корректных расчетов
+    // We retrieve the values and explicitly convert them to numbers to ensure accurate calculations.
     const startLoop = parseInt(getSmplVal('startLoop'), 10);
     const endLoop = parseInt(getSmplVal('endLoop'), 10);
 
     const drawLoopMarker = (sampleIdx, label) => {
-        // Если значение не распарсилось в число, маркер не рисуем
-        if (isNaN(sampleIdx)) return;
+      // If the value could not be parsed into a number, we do not draw the marker.
+      if (isNaN(sampleIdx)) return;
 
-        // Пересчитываем индекс сэмпла в координату X экрана с учетом скролла и зума
-        const x = Math.floor((sampleIdx - startIndex) / samplesPerPixel);
+      // We convert the sample index into an X-coordinate on the screen, accounting for scroll and zoom.
+      const x = Math.floor((sampleIdx - startIndex) / samplesPerPixel);
 
-        // Рисуем маркер, только если он попадает в видимую область экрана 180px
-        if (x >= 0 && x <= width) {
-            ctx.beginPath();
-            ctx.strokeStyle = 'rgba(255, 68, 68, 0.85)'; // Красный цвет
-            ctx.lineWidth = 1;
-            ctx.setLineDash([4, 4]); // Пунктир, чтобы не перекрывать волну
-            ctx.moveTo(x, 0);
-            ctx.lineTo(x, height);
-            ctx.stroke();
-            ctx.setLineDash([]); // Сбрасываем пунктир
+      // We draw the marker only if it falls within the 180px visible area of the screen.
+      if (x >= 0 && x <= width) {
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(255, 68, 68, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]); // Dashed line, so as not to overlap the wave
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+        ctx.setLineDash([]); // Reset the dotted line
 
-            // Подпись маркера сверху
-            ctx.font = '9px sans-serif';
-            ctx.fillStyle = 'rgba(255, 68, 68, 0.9)';
-            ctx.textAlign = (x > width - 35) ? 'right' : 'left'; // Сдвиг текста у края
-            ctx.fillText(label, (x > width - 35) ? x - 4 : x + 4, 12);
-        }
+        // Marker label on top
+        ctx.font = '9px sans-serif';
+        ctx.fillStyle = 'rgba(255, 68, 68, 0.9)';
+        ctx.textAlign = (x > width - 35) ? 'right' : 'left'; // Text offset at the edge
+        ctx.fillText(label, (x > width - 35) ? x - 4 : x + 4, 12);
+      }
     };
 
     drawLoopMarker(startLoop, 'L-Start');
     drawLoopMarker(endLoop, 'L-End');
 
-    // === 5. ОТРИСОВКА ИНДИКАТОРА [ ZOOM / POSITION ] С ЖЕЛТЫМ МАРКЕРОМ ===
+    // === 5. INDICATOR RENDERING [ ZOOM / POSITION ] WITH A YELLOW MARKER ===
     ctx.font = 'normal 11px sans-serif';
     ctx.textBaseline = 'middle';
 
-    // Вычисляем текущие значения масштаба и позиции
+    // Calculating current scale and position values
     const currentCenterSample = startIndex + (visibleSamplesCount / 2);
     const positionPercent = Math.min(100, Math.max(0, ((currentCenterSample / totalSamples) * 100))).toFixed(0) + '%';
     const zoomX = (totalSamples / visibleSamplesCount).toFixed(1) + 'x';
@@ -736,29 +735,29 @@ async function drawaSmplesGSXG(lineNumber) {
     const textPart2 = `  |  Pos: `;
 
     ctx.textAlign = 'left';
-    // Находим суммарную длину строки для точного центрирования
+    // We determine the total length of the string for precise centering.
     const totalWidth = ctx.measureText(textPart1).width +
                        ctx.measureText(zoomX).width +
                        ctx.measureText(textPart2).width +
                        ctx.measureText(positionPercent).width;
 
     let startX = (width - totalWidth) / 2;
-    const targetY = 165; // Позиция по вертикали в нижней зоне холста 180x180
+    const targetY = 165; // Vertical position in the lower zone of the 180x180 canvas
 
-    // Печатаем по сегментам с чередованием цветов
-    ctx.fillStyle = '#CACACA'; // Серый
+    // We print in segments, alternating colors.
+    ctx.fillStyle = '#CACACA';
     ctx.fillText(textPart1, startX, targetY);
     startX += ctx.measureText(textPart1).width;
 
-    ctx.fillStyle = '#FFFFFF'; // Белый
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillText(zoomX, startX, targetY);
     startX += ctx.measureText(zoomX).width;
 
-    ctx.fillStyle = '#CACACA'; // Серый
+    ctx.fillStyle = '#CACACA';
     ctx.fillText(textPart2, startX, targetY);
     startX += ctx.measureText(textPart2).width;
 
-    ctx.fillStyle = '#FFEB3B'; // Наш желтый маркер
+    ctx.fillStyle = '#FFEB3B';
     ctx.fillText(positionPercent, startX, targetY);
 }
 
@@ -777,22 +776,22 @@ function drawModulatorsGSXG(lineNumber){
 
   if (!table) return;
 
-  // Получаем цвета луча по номеру линии
+  // Get the beam colors based on the line number
   const colors = { 1: "red", 2: "blue", 3: "green", 4: "brown" };
   const color = colors[lineNumber] || "#00E5FF";
 
   ctx.textAlign = 'left';
 
-  // 2. ПАРСИНГ ДАННЫХ ИЗ СТРОКИ ТАБЛИЦЫ ДОМ
+  // 2. Parsing data from a table row
   const tbody = table.querySelector('tbody');
   if (!tbody) return;
   const rows = tbody.querySelectorAll('tr');
 
-  // lineNumber идет от 1 до 4, поэтому индекс строки равен lineNumber - 1
+  // lineNumber ranges from 1 to 4, so the row index is equal to lineNumber - 1
   const row = rows[lineNumber - 1];
   if (!row) return;
 
-  // Хелпер для чтения значений инпутов из строки
+  // A helper for reading input values from a string
   const getModVal = (modName) => {
     const input = row.querySelector(`input[id*="${modName}"][id*="${OscConfig.modSrc}"]`);
     if("type" === modName || "index" === modName){
@@ -802,7 +801,7 @@ function drawModulatorsGSXG(lineNumber){
     }
   };
 
-  // Переводим сырые данные в физические секунды и уровень для отрисовки
+  // We convert raw data into physical seconds and a level value for rendering.
   let type      = getModVal('type');
   let index     = getModVal('index');
   let polarity  = getModVal('polarity');
@@ -820,7 +819,7 @@ function drawModulatorsGSXG(lineNumber){
 
   let outputVal = document.getElementById('span-output-val');
 
-  //Проверка готовности интерфейса
+  // Checking interface readiness
   if(!inputSlider){
     informPanelEditor.style.color = '#FF6B6B';
     informPanelEditor.innerHTML = "Select any prm of Modelators fiield";
@@ -856,7 +855,7 @@ function drawModulatorsGSXG(lineNumber){
     amountVal.textContent = (amountPct >= 0 ? '+' : '') + amountPct + '%';
     lagVal.textContent = lagMs + ' мс';
 
-    // Функция расчета трансформации SF2
+    // SF2 transformation calculation function
     function getCurveY(xVal) {
       let xNorm = xVal;
       if (direction) xNorm = 1 - xNorm;
@@ -873,7 +872,7 @@ function drawModulatorsGSXG(lineNumber){
       return yNorm * (amountPct / 100);
     }
 
-    // 2. Отрисовка сигнальной кривой
+    // 2. Plotting the signal curve
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -888,7 +887,7 @@ function drawModulatorsGSXG(lineNumber){
     }
     ctx.stroke();
 
-    // 3. Генератор скольжения (Lag)
+    // 3. Lag Generator
     let targetX = (sliderValue === 64) ? 0.5 : sliderValue / 127;
 
     if (lagMs === 0) {
@@ -912,7 +911,7 @@ function drawModulatorsGSXG(lineNumber){
     const canvasPtX = animatedX * w;
     const canvasPtY = midY - (finalY * midY);
 
-    // 4. Отрисовка линий прицела
+    // 4. Drawing crosshair lines
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'white';
     ctx.setLineDash([4, 4]);
@@ -927,13 +926,13 @@ function drawModulatorsGSXG(lineNumber){
 
     ctx.setLineDash([]);
 
-    // 5. Индикаторная точка
+    // 5. Indicator dot
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(canvasPtX, canvasPtY, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Проверяем: если режим или вкладка сменились, останавливаем поток анимации
+    // Let’s check: if the mode or tab has changed, we stop the animation stream.
     if (OscConfig.currentMode === ('sw' + lineNumber) && OscConfig.drawCurve === 'mod') {
       requestAnimationFrame(draw);
     }
@@ -952,88 +951,88 @@ function drawModulatorsGSXG(lineNumber){
  */
 function drawAHDSRCurveGM(lineNumber) {
   const ctx = OscConfig.ctx;
-  const table = document.getElementById('soundeditorGM'); // Подключаем таблицу GM
+  const table = document.getElementById('soundeditorGM');
 
   if (!table) return;
 
-  // Получаем цвета луча по номеру линии
+  // Get the beam colors based on the line number
   const colors = { 1: "red", 2: "blue", 3: "green", 4: "brown" };
   const color = colors[lineNumber] || "#00E5FF";
 
   ctx.textAlign = 'left';
 
-  // 1. ОТРИСОВКА ОСЕЙ КООРДИНАТ (Ваш фирменный стиль)
+  // 1. DRAWING OF COORDINATE AXES
   ctx.beginPath();
   ctx.lineWidth = 1;
   ctx.strokeStyle = "white";
 
-  // Ось X (Время)
+  // X-axis (Time)
   ctx.moveTo(15, 90); ctx.lineTo(180, 90);
   ctx.lineTo(170, 88); ctx.lineTo(170, 92); ctx.lineTo(180, 90);
   ctx.fillStyle = "#C3C3C3";
   ctx.font = "normal 10px sans-serif";
   ctx.fillText("sec", 160, 100);
 
-  // Ось Y (Уровень)
+  // Y-axis (Level)
   ctx.moveTo(15, 90); ctx.lineTo(15, 15);
   ctx.lineTo(15, 5);  ctx.lineTo(13, 15); ctx.lineTo(17, 15); ctx.lineTo(15, 5);
   ctx.fillText("dB", 1, 10);
   ctx.stroke();
 
-  // 2. ПАРСИНГ ДАННЫХ ИЗ СТРОКИ ТАБЛИЦЫ DOM (#soundeditorGM)
+  // 2. PARSING DATA FROM A DOM TABLE ROW (#soundeditorGM)
   const tbody = table.querySelector('tbody');
   if (!tbody) return;
   const rows = tbody.querySelectorAll('tr');
 
-  // lineNumber идет от 1 до 4, поэтому индекс строки в tbody равен lineNumber - 1
+  // lineNumber ranges from 1 to 4, so the row index in the tbody is equal to lineNumber - 1
   const row = rows[lineNumber];
   if (!row) return;
 
-  // Хелпер для точного чтения значений инпутов из текущей строки <tr>
-  // Ищет инпут по его атрибуту name, id или классу (a, h, d, s, r)
+  // A helper for accurately reading input values from the current <tr> row
+  // Searches for an input based on its name, id, or class attribute (a, h, d, s, r)
   const getVal = (paramName) => {
     const input = row.querySelector(`input[name="${paramName}"], input[id*="${paramName}"], input.${paramName}`);
     return input ? parseFloat(input.value) : 0;
   };
 
-  // Извлекаем чистые значения напрямую из HTML-инпутов строки
-  const aVal = getVal('a') || 0; // Время атаки в секундах
-  const hVal = getVal('h') || 0; // Время удержания в секундах
-  const dVal = getVal('d') || 0; // Время спада в секундах
-  const sVal = getVal('s') || 0; // Уровень сустейна (0.0 - 1.0)
-  const rVal = getVal('r') || 0; // Время затухания в секундах
+  // Extracting raw values directly from HTML inputs in a row
+  const aVal = getVal('a') || 0; // Attack time in seconds
+  const hVal = getVal('h') || 0; // Hold time in seconds
+  const dVal = getVal('d') || 0; // Decay time in seconds
+  const sVal = getVal('s') || 0; // Sustain level (0.0 - 1.0)
+  const rVal = getVal('r') || 0; // Decay time in seconds
 
-  // 3. МАТЕМАТИЧЕСКИЙ РАСЧЕТ РЕАЛЬНЫХ ТОЧЕК
+  // 3. MATHEMATICAL CALCULATION OF ACTUAL POINTS
   const timeScale = 50;
-  const startX = 15; // Начало координат по оси X
+  const startX = 15; // Origin on the X-axis
 
-  // Вычисляем точные координаты X для каждой стадии
+  // Calculating the exact X coordinates for each stage
   const attackX  = startX + (aVal * timeScale);
   const holdX    = attackX + (hVal * timeScale);
   const decayX   = holdX + (dVal * timeScale);
-  const sustainX = decayX + 30; // Фиксированная длина полки сустейна (30px) для наглядности
+  const sustainX = decayX + 30; // Fixed length for the sustain shelf (30px) for clarity
   const releaseX = sustainX + (rVal * timeScale);
 
-  // Ограничиваем график по правому краю холста (175px), чтобы линии не вылетали за стрелочку
+  // We constrain the graph to the right edge of the canvas (175px) so that the lines don’t extend beyond the arrow.
   const clampX = (x) => Math.min(175, x);
 
-  // Вычисляем координату Y для уровня Sustain (рабочий диапазон от 15px до 90px = 75px высоты)
+  // Calculating the Y-coordinate for the Sustain level (operating range from 15px to 90px = 75px in height)
   const sustainY = 90 - (Math.max(0, Math.min(1, sVal)) * 75);
 
-  // 4. ОТРИСОВКА РЕАЛЬНОЙ КРИВОЙ AHDSR (Линейная классическая для GM)
+  // 4. RENDERING OF AN ACTUAL AHDSR CURVE (Classic linear, as used in GM)
   ctx.beginPath();
   ctx.strokeStyle = color;
-  ctx.lineWidth = 2; // Утолщаем линию луча для красоты
+  ctx.lineWidth = 2;
 
-  ctx.moveTo(startX, 90);                         // 1. Старт из нуля (15, 90)
-  ctx.lineTo(clampX(attackX), 15);                // 2. Пик Атаки (громкость 100% = Y 15)
-  ctx.lineTo(clampX(holdX), 15);                  // 3. Конец Удержания (Hold)
-  ctx.lineTo(clampX(decayX), sustainY);           // 4. Спад до уровня Сустейна (Decay)
-  ctx.lineTo(clampX(sustainX), sustainY);         // 5. Удержание ноты (Sustain)
-  ctx.lineTo(clampX(releaseX), 90);               // 6. Полное затухание в ноль (Release)
+  ctx.moveTo(startX, 90);                   // 1. Start from zero (15, 90)
+  ctx.lineTo(clampX(attackX), 15);          // 2. Attack Peak (volume 100% = Y 15)
+  ctx.lineTo(clampX(holdX), 15);            // 3. End of Hold
+  ctx.lineTo(clampX(decayX), sustainY);     // 4. Decay to the sustain level
+  ctx.lineTo(clampX(sustainX), sustainY);   // 5. Sustain
+  ctx.lineTo(clampX(releaseX), 90);         // 6. Complete decay to zero (Release)
   ctx.stroke();
 
-  // 5. Код текстового блока для GM и GS/XG
+  // 5. Text block code for GM and GS/XG)
   ctx.fillStyle = "#C3C3C3";
   ctx.font = "normal 12px sans-serif";
 
@@ -1058,39 +1057,39 @@ function drawAHDSRCurveGSXG(lineNumber) {
   const table = document.getElementById('soundEditorGSXG');
   if (!table) return;
 
-  // Получаем цвета луча по номеру линии
+  // Get the beam colors based on the line number
   const colors = { 1: "red", 2: "blue", 3: "green", 4: "brown" };
   const color = colors[lineNumber] || "#00E5FF";
   ctx.textAlign = 'left';
 
-  // 1. ОТРИСОВКА ОСЕЙ КООРДИНАТ (Ваш фирменный стиль)
+  // 1. DRAWING OF COORDINATE AXES
   ctx.beginPath();
   ctx.lineWidth = 1;
   ctx.strokeStyle = "white";
-  // Ось X (Время)
+  // X-axis (Time)
   ctx.moveTo(15, 90); ctx.lineTo(180, 90); ctx.lineTo(170, 88); ctx.lineTo(170, 92); ctx.lineTo(180, 90);
   ctx.fillStyle = "#C3C3C3";
   ctx.font = "normal 10px sans-serif";
   ctx.fillText("sec", 160, 100);
-  // Ось Y (Уровень)
+  // Y-axis (Level)
   ctx.moveTo(15, 90); ctx.lineTo(15, 15); ctx.lineTo(15, 5); ctx.lineTo(13, 15); ctx.lineTo(17, 15); ctx.lineTo(15, 5);
   ctx.fillText("dB", 1, 10);
   ctx.stroke();
 
-  // 2. ПАРСИНГ ДАННЫХ ИЗ СТРОКИ ТАБЛИЦЫ ДОМ
+  // 2. Parsing data from a table row
   const tbody = table.querySelector('tbody');
   if (!tbody) return;
   const rows = tbody.querySelectorAll('tr');
   const row = rows[lineNumber - 1];
   if (!row) return;
 
-  // Хелпер для чтения значений инпутов из строки
+  // A helper for reading input values from a string
   const getGenVal = (genName) => {
     const input = row.querySelector(`input[name="${genName}"], input[id*="${genName}"], input.${genName}`);
     return input ? input.value : undefined;
   };
 
-  // Конвертеры SoundFont (timecents -> секунды, centidibels -> linear)
+  // SoundFont converters (timecents -> seconds, centidibels -> linear)
   const tcToSec = (val, defCents) => {
     if (val === undefined || val === null || val === "") return Math.pow(2, defCents / 1200);
     let cents = parseFloat(val);
@@ -1109,32 +1108,32 @@ function drawAHDSRCurveGSXG(lineNumber) {
     return Math.pow(10, -db / 20);
   };
 
-  // Переводим сырые данные в физические секунды и уровень для отрисовки
-  const dlyVal = tcToSec(getGenVal('delayVolEnv'), -12000); // Фаза задержки SoundFont
+  // We convert raw data into physical seconds and a level for rendering.
+  const dlyVal = tcToSec(getGenVal('delayVolEnv'), -12000);
   const aVal = tcToSec(getGenVal('attackVolEnv'), -12000);
   const hVal = tcToSec(getGenVal('holdVolEnv'), -12000);
   const dVal = tcToSec(getGenVal('decayVolEnv'), -12000);
   const sVal = cbToGain(getGenVal('sustainVolEnv'), 0);
   const rVal = tcToSec(getGenVal('releaseVolEnv'), -12000);
 
-  // 3. МАТЕМАТИЧЕСКИЙ РАСЧЕТ РЕАЛЬНЫХ ТОЧЕК
+  // 3. MATHEMATICAL CALCULATION OF ACTUAL POINTS
   const timeScale = 50;
-  const startX = 15; // Вычисляем координаты X с учетом dlyVal
+  const startX = 15; // Calculating X coordinates, taking dlyVal into account
   const delayX = startX + (dlyVal * timeScale);
   const attackX = delayX + (aVal * timeScale);
   const holdX = attackX + (hVal * timeScale);
   const decayX = holdX + (dVal * timeScale);
-  const sustainX = decayX + 30; // Фиксированная длина полки сустейна (30px)
+  const sustainX = decayX + 30; // Sustain shelf length (30px)
   const releaseX = sustainX + (rVal * timeScale);
 
   const clampX = (x) => Math.min(175, x);
 
-  // ИЗМЕНЕНИЕ: Расчет Y теперь идет строго в логарифмических децибелах (0 cB = Y:15, 1000 cB = Y:90)
+  // The calculation of Y is now in logarithmic decibels (0 cB = Y:15, 1000 cB = Y:90)
   const rawSustainCb = parseFloat(getGenVal('sustainVolEnv'));
   const sustainCb = isNaN(rawSustainCb) ? 0 : Math.max(0, Math.min(1000, rawSustainCb));
   const sustainY = 15 + ((sustainCb / 1000) * 75);
 
-  // 4. ОТРИСОВКА РЕАЛЬНОЙ КРИВОЙ AHDSR (В шкале децибел спад строго линейный)
+  // 4. PLOTTING THE AHDSR CURVE (The decay is linear on a decibel scale)
   ctx.beginPath();
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
@@ -1144,13 +1143,13 @@ function drawAHDSRCurveGSXG(lineNumber) {
   ctx.lineTo(clampX(attackX), 15);
   ctx.lineTo(clampX(holdX), 15);
 
-  // ИЗМЕНЕНИЕ: В дБ-шкале затухание SoundFont является прямой линией, а не Безье curve
+  // In the dB scale, SoundFont attenuation is a straight line, not a Bézier curve.
   ctx.lineTo(clampX(decayX), sustainY);
   ctx.lineTo(clampX(sustainX), sustainY);
   ctx.lineTo(clampX(releaseX), 90);
   ctx.stroke();
 
-  // 5. Код текстового блока для GM и GS/XG
+  // 5. Text block code for GM and GS/XG
   ctx.fillStyle = "#C3C3C3";
   ctx.font = "normal 12px sans-serif";
   ctx.fillText("Attack :", 15, 118);
@@ -1160,7 +1159,7 @@ function drawAHDSRCurveGSXG(lineNumber) {
   ctx.fillText("Decay :", 15, 143);
   ctx.fillText(dVal.toFixed(2) + " s", 75, 143);
   ctx.fillText("Sustain :", 15, 156);
-  // ИЗМЕНЕНИЕ: Выводим значение в честных децибелах (например, -96.0 dB), чтобы соответствовать графику
+  // We output the value in decibels (e.g., -96.0 dB) to match the graph.
   ctx.fillText("-" + (sustainCb / 10).toFixed(1) + " dB", 75, 156);
   ctx.fillText("Release :", 15, 169);
   ctx.fillText(rVal.toFixed(2) + " s", 75, 169);
@@ -1191,7 +1190,7 @@ function drawRamToOscilloscope() {
     return;
   }
 
-  // Переводим байты в Мегабайты
+  // Convert bytes to megabytes
   const usedMB = memory.usedJSHeapSize / 1024 / 1024;
   const limitMB = memory.jsHeapSizeLimit / 1024 / 1024;
 
@@ -1279,7 +1278,7 @@ function drawRamToOscilloscope() {
       rState.lastColor = '#55ff55';
       rState.freezeUntil = currentTime + 3000;
     } else if (rState.delta > 1.0) {
-      // Идет активное наполнение буферов или сэмплов
+      // Buffers or samples are being actively populated.
       rState.lastText = `+${rState.delta.toFixed(1)}Mb`;
       rState.lastColor = '#CACACA';
       rState.freezeUntil = currentTime + 2000;
@@ -1289,7 +1288,7 @@ function drawRamToOscilloscope() {
     }
   }
 
-  // Выводим результат детектора строго по центру нижней строки
+  // Display the detector result exactly in the center of the bottom line.
   ctx.fillStyle = rState.lastColor;
   ctx.textAlign = 'center';
   ctx.fillText(rState.lastText, 90, 176);

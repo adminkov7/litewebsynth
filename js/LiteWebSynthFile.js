@@ -62,7 +62,7 @@ async function createFileMidi(){
   });
   smf.push(trk0);
 
-  // ОПТИМИЗАЦИЯ 1: Быстро выгружаем тяжелые SVG-ноты в легкие объекты JS БЕЗ циклов сортировки DOM
+  // OPTIMIZATION 1: Offload heavy SVG notes into lightweight JS objects, avoiding DOM-sorting loops
   let lightNotes = Array.from(notes).map(function(node) {
     let tagName = node.tagName;
     let trk = parseInt(node.getAttribute("trk")) || 0;
@@ -80,7 +80,7 @@ async function createFileMidi(){
     };
   });
 
-  // ОПТИМИЗАЦИЯ 2: Сортируем легкие объекты в оперативной памяти (в 50 раз быстрее, чем дергать DOM)
+  // OPTIMIZATION 2: Sort lightweight objects in RAM (50 times faster than manipulating the DOM)
   lightNotes.sort(function(a, b) {
     if (a.trk !== b.trk) return a.trk - b.trk;
     if (a.tagName === "rect" && b.tagName === "rect") {
@@ -92,17 +92,17 @@ async function createFileMidi(){
     return 0;
   });
 
-  // ОПТИМИЗАЦИЯ 3: Группируем ноты по трекам заранее, чтобы убрать внутренний O(N^2) поиск
+  // OPTIMIZATION 3: Group notes by track in advance to eliminate an internal O(N^2) search
   let notesByTrack = {};
   lightNotes.forEach(function(note) {
     if (!notesByTrack[note.trk]) notesByTrack[note.trk] = [];
     notesByTrack[note.trk].push(note);
   });
 
-  // Превращаем коллекцию треков в массив, чтобы использовать асинхронный цикл
+  // Convert the collection of tracks into an array in order to use an asynchronous loop
   let tracksArray = Array.from(tracksInfo);
 
-  // ОПТИМИЗАЦИЯ 4: Перебираем треки асинхронно через for...of, давая браузеру "дышать"
+  // OPTIMIZATION 4: Iterate through tracks asynchronously using `for...of`, allowing the browser to "breathe"
   for (let index = 0; index < tracksArray.length; index++) {
     let trackInfo = tracksArray[index];
     let numTrk = parseInt(trackInfo.getAttribute("numtrk"));
@@ -134,12 +134,12 @@ async function createFileMidi(){
     let trk = new JZZ.MIDI.SMF.MTrk();
     if("" !== ch && "" !== numProg) trk.smfSeqName(trackName).ch(ch).bank(numBank).program(numProg);
 
-    // Извлекаем только те ноты, которые принадлежат ТЕКУЩЕМУ треку (работает мгновенно)
+    // Extract only those notes that belong to the CURRENT track (works instantly)
     let currentTrackNotes = notesByTrack[numTrk] || [];
 
     currentTrackNotes.forEach(function(note){
       let noteVel = note.noteVel;
-      if(0 == noteVel) noteVel = 1; // костыль
+      if(0 == noteVel) noteVel = 1; // default
       let notePosX;
       let noteDur;
 
@@ -155,7 +155,7 @@ async function createFileMidi(){
       }
     });
 
-    // Обработка контроллеров (громкость, панорама и т.д.)
+    // Processing of controllers (volume, pan, etc.)
     if(arrVolume[numTrk]){
       arrVolume[numTrk].forEach(function(item, idx){
         if("" !== ch) trk.ch(ch).tick(item.posX).volumeMSB(item.value);
@@ -225,8 +225,8 @@ async function createFileMidi(){
     trk.tick(maxTick).smfEndOfTrack();
     smf.push(trk);
 
-    // КВАНТ ВРЕМЕНИ: После каждого обработанного трека отдаем управление браузеру на 0мс.
-    // Это предотвратит появление алерта "Подождать" и защитит буфер сохранения файла.
+    // TIME QUANTUM: After each track is processed, we yield control back to the browser for 0 ms.
+    // This will prevent the "Wait" alert from appearing and protect the file-save buffer.
     await new Promise(resolve => setTimeout(resolve, 0));
   }
 
@@ -251,11 +251,11 @@ async function saveFileMidi(){
   fileName[0] = fileName[0] + "_new";
   fileName = fileName.join(".");
 
-  // Проверяем современный File System Access API
+  // Testing the File System Access API
   if (window.showSaveFilePicker) {
       let handle;
       try {
-          // 2. МГНОВЕННЫЙ вызов диалога. Жест 100% активен, ошибки не будет!
+          // 2. INSTANT dialog invocation.
           handle = await window.showSaveFilePicker({
               suggestedName: fileName,
               types: [{
@@ -265,21 +265,21 @@ async function saveFileMidi(){
           });
       } catch (err) {
           if (err.name !== 'AbortError') console.error("Ошибка диалога: ", err);
-          return; // Пользователь нажал "Отмена"
+          return; // The user clicked "Cancel"
       }
 
-      // 3. МИКРО-ПАУЗА (Важнейший шаг!). Отпускаем поток браузера на 50мс,
-      // чтобы Chrome зафиксировал дескриптор файла и не сбрасывал его в 0 байт.
+      // 3. MICRO-PAUSE (The most important step!): Let go of the browser thread for 50ms,
+      // so that Chrome maintains a hold on the file descriptor and doesn't reset it to 0 bytes.
       await new Promise(resolve => setTimeout(resolve, 50));
 
-      // 4. Скрываем элементы интерфейса и запускаем тяжелую генерацию MIDI
+      // 4. Hide interface elements and launch resource-intensive MIDI generation
       btnTool = "";
       document.getElementById("ptrTimeStave").style.display = "none";
 
-      var smf = await createFileMidi(); // Теперь долгий парсинг SVG-нот не сломает запись
+      var smf = await createFileMidi(); // Now, lengthy parsing of SVG musical notation will no longer break the recording process.
       var str = smf.dump();
 
-      // Конвертируем строку дампа в массив байт
+      // Converting a dump string into a byte array
       var len = str.length;
       var bytes = new Uint8Array(len);
       for (var i = 0; i < len; i++) {
@@ -287,18 +287,18 @@ async function saveFileMidi(){
       }
       var midiBlob = new Blob([bytes], { type: "audio/midi" });
 
-      // 5. Безопасно записываем тяжелый файл
+      // 5. Safely writing a large file
       try {
           const writable = await handle.createWritable();
           await writable.write(midiBlob);
           await writable.close();
-          console.log("Успешно сохранено: " + midiBlob.size + " байт");
+          console.log("Successfully saved: " + midiBlob.size + " байт");
       } catch (err) {
-          console.error("Ошибка записи данных: ", err);
+          console.error("Data write error: ", err);
       }
 
   } else {
-      // НАДЕЖНЫЙ ОТКАТ (ФОЛБЭК) для старых браузеров
+      // RELIABLE FALLBACK for older browsers
       btnTool = "";
       document.getElementById("ptrTimeStave").style.display = "none";
 
