@@ -1,11 +1,11 @@
 /**
  * Description: SoundFont Technical Specification.
  *
- * @package     LiteWebSynth
- * @category    module js
- * @author      Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @copyright   Documentation was created by the developer of this plugin.
- * @license     GPL-2.0-or-later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 "use strict";

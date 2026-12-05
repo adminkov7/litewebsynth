@@ -2,11 +2,11 @@
  * Description: Manage SoundFontsDB storage on the user's local computer.
  * Designed to store selected sound fonts in ArrayBuffer format.
  *
- * @package     LiteWebSynth
- * @category    module js
- * @author      Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @copyright   2024 Oleg Klenitsky
- * @license     GPL-2.0-or-later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 var SoundFontsDB; // Global variable for the database
@@ -560,27 +560,19 @@ async function getRemoteSoundFonts(fileName, standard) {
     informPanel.innerHTML = "Reading SoundFont structure...";
     await new Promise(resolve => setTimeout(resolve, 150));
 
-    const parsedBuffer = parseBuffer(uint8View);
-    const sf2StructureChunk = new SF2Chunk(parsedBuffer);
-
-    if (sf2StructureChunk.subChunks && sf2StructureChunk.subChunks[1]) {
-      sf2StructureChunk.subChunks[1].getSampleData = function() {
-        return { globalOffset: smplGlobalOffset };
-      };
-    }
-
     informPanel.innerHTML = "Done! Launching the synthesizer...";
     await new Promise(resolve => setTimeout(resolve, 500));
     informPanel.innerHTML = "";
 
     // Return the fresh structure object directly to initializeLiteWebSynth
-    return {
-      fileObjStruct: uint8View, // Return the raw binary array to perfectly feed getLocalSoundFonts structure
-      fileObj: soundFontBlob
-    };
+    LWS_SF2.fileObjStruct = uint8View;
+    LWS_SF2.fileObj       = soundFontBlob;
+    LWS_SF2.fileObjName   = fileName;
+
+    return LWS_SF2;
 
   } catch (error) {
-    console.error("Ошибка в getRemoteSoundFonts:", error);
+    console.error("Error in getRemoteSoundFonts:", error);
     informPanel.innerHTML = `<span style="color:red;">Error: ${error.message}</span>`;
     throw error;
   }

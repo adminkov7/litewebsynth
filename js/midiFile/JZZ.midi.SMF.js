@@ -3,8 +3,7 @@
  * Documentation https://jazz-soft.net/doc/JZZ/reference.html
  *
  * @package     LiteWebSynth
- * @category    module js
- * @author      https://github.com/jazz-soft/JZZ-midi-SMF
+ * @author      https://github.com/jazz-soft/JZZ
  * @copyright   Copyright (c) 2018 jazz-soft Sema, pearcemerritt Pearce Merritt
  * @license     GPL-2.0-or-later
  */

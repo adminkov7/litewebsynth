@@ -1,11 +1,12 @@
 /**
  * Description: This library is able to play soundfonts (sf2 files) with the Web Audio API.
  *
- * @package     LiteWebSynth
- * @category    module js
- * @author      felixroos <https://github.com/felixroos/sfumato>
- * @author      Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @license     GPL-2.0-or-later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @author     felixroos <https://github.com/felixroos/sfumato>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 if (typeof AudioParam !== "undefined") {

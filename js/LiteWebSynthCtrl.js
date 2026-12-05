@@ -3,11 +3,12 @@
  * Documentation: https://g200kg.github.io/webaudio-controls/docs/detailspecs.html
  * For edit knobs: https://www.g200kg.com/en/webknobman/index.html?f=vernier.knob&n=77
  *
- * @package     LiteWebSynth
- * @category    module js
- * @author      g200kg <https://github.com/g200kg/webaudio-tinysynth>
- * @license     GPL-2.0-or-later
- * @since       1.0.0
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @author     g200kg <https://github.com/g200kg/webaudio-controls>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 "use strict";

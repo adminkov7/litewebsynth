@@ -1,11 +1,12 @@
 /**
  * Description: This library is able to play soundfonts (sf2 files) with the Web Audio API.
  *
- * @package     LiteWebSynth
- * @category    module js
- * @author      felixroos <https://github.com/felixroos/sfumato>
- * @author      Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @license     GPL-2.0-or-later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @author     felixroos <https://github.com/felixroos/sfumato>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 /**
@@ -270,10 +271,14 @@ const getActiveZones = (preset, midi) => {
   return activeZones
 }
 
+let lwsWorkletVoiceSeq = 0;
+
 /**
  * Asynchronously loads sample data for active zones and starts playing a preset note.
+ * Routes synthesis through the AudioWorkletProcessor when active, with automatic
+ * fallback to main-thread AudioBufferSourceNode playback.
  *
- * @since 1.0.0
+ * @since 1.1.3
  *
  * @param {AudioContext} ctx    The Web Audio API AudioContext instance.
  * @param {Object}       preset The SoundFont preset object.
@@ -286,20 +291,60 @@ const getActiveZones = (preset, midi) => {
  * @return {Promise<Function>} Promise resolving to a release callback `(end)` for stopping the note.
  */
 const startPresetNote = async (ctx, preset, midi, vel, vol, exp, out, time = ctx.currentTime) => {
-  const zones = getActiveZones(preset, midi)
+  const zones = getActiveZones(preset, midi);
 
-  // 2. Asynchronously load data for each active note zone
+  // 1. Lazy loading of a PCM Int16Array from a Blob
   for (const zone of zones) {
     if (zone.sample && !zone.sample.data) {
-      // Let's check: if the sample has an optimized getAudioData method
       if (typeof zone.sample.getAudioData === 'function') {
-        // Extract the required piece from the Blob on the hard drive and place it into .data
         zone.sample.data = await zone.sample.getAudioData();
       }
     }
   }
 
-  // 3. Now zone.sample.data contains an Int16Array
+  // 2. AudioWorklet branch (the main high-performance pipeline)
+  const workletNode = (typeof synth !== "undefined" && synth.sf2WorkletNode) ? synth.sf2WorkletNode : null;
+
+  if (workletNode) {
+    const voiceId = ++lwsWorkletVoiceSeq;
+
+    for (const zone of zones) {
+      if (!zone.sample || !zone.sample.data || zone.sample.data.length === 0) continue;
+
+      const hdr = zone.sample.header || {};
+      const sampleKey = `${hdr.name || "smpl"}_${hdr.start || 0}_${hdr.end || 0}`;
+
+      // Send a PCM Int16Array to the AudioWorklet only once per sample
+      if (!zone.sample._workletCached) {
+        workletNode.port.postMessage({
+          cmd: "LoadSample",
+          sampleKey: sampleKey,
+          int16: zone.sample.data
+        });
+        zone.sample._workletCached = true;
+      }
+
+      workletNode.port.postMessage({
+        cmd: "NoteOn",
+        voice: {
+          ...hdr,
+          ...zone.mergedGenerators,
+          voiceId: voiceId,
+          sampleKey: sampleKey,
+          midi: midi,
+          vel: vel,
+          vol: vol,
+          exp: exp
+        }
+      });
+    }
+
+    return (end = ctx.currentTime) => {
+      workletNode.port.postMessage({ cmd: "NoteOff", voiceId: voiceId });
+    };
+  }
+
+  // 3. Fallback path (if AudioWorklet is unavailable, for example when using HTTP)
   const releases = zones.map(zone =>
     getBufferSourceFromSample(ctx, zone.sample, out, {
       ...zone.mergedGenerators,
@@ -309,10 +354,10 @@ const startPresetNote = async (ctx, preset, midi, vel, vol, exp, out, time = ctx
       exp,
       time,
     })
-  )
+  );
 
   return (end = ctx.currentTime) => {
-    releases.forEach(release => release(end))
-    synth.setAudioNodesSF(bufNode, volNode, panNode)
-  }
-}
+    releases.forEach(release => release(end));
+    synth.setAudioNodesSF(bufNode, volNode, panNode);
+  };
+};

@@ -7,11 +7,10 @@
  * and Balance (CC #8) automation lanes.
  *
  * @package    LiteWebSynth
- * @subpackage SequencerTools
  * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @copyright  2024 Oleg Klenitsky
  * @license    GPL-2.0-or-later
- * @since      1.0.0
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 "use strict";

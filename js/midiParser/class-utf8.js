@@ -1,11 +1,12 @@
 /**
  * Description: UTF-8 encoder/decoder
  *
- * @package     LiteWebSynth
- * @category    class js
- * @author      https://github.com/nfroidure/midifile/tree/master/src
- * @copyright
- * @license     GPL v2 or later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @author     nfroidure <https://github.com/nfroidure/midifile/tree/master/src>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 class UTF8 {
   /**

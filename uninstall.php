@@ -2,11 +2,11 @@
 /**
  * Description: Deletes the plugin settings from the database of the website.
  *
- * @package     LiteWebSynth
- * @category    module php
- * @author      Oleg Klenitsky
- * @copyright   2024 Oleg Klenitsky
- * @license     GPL-2.0-or-later
+ * @package   LiteWebSynth
+ * @category  module php
+ * @author    Oleg Klenitsky
+ * @copyright 2024-2026 Oleg Klenitsky
+ * @license   GPL-2.0-or-later
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

@@ -1,11 +1,11 @@
 /**
  * Description: CSS version for Synthesizer.
  *
- * @package     LiteWebSynth
- * @category    module css
- * @author      Oleg Klenitsky
- * @copyright   2024 Oleg Klenitsky
- * @license     GPL-2.0-or-later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 .btn_synth, .btn_editor, .btn_sequencer, .btn_sequencer_tools, .btn_sequencer_export, .btn_sequencer_import,

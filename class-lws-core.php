@@ -2,11 +2,11 @@
 /**
  * Description: Used to create an administrative control panel for the plugin.
  *
- * @package     LiteWebSynth
- * @category    class php
- * @author      Oleg Klenitsky
- * @copyright   2026 Oleg Klenitsky
- * @license     GPL-2.0-or-later
+ * @package   LiteWebSynth
+ * @category  module php
+ * @author    Oleg Klenitsky
+ * @copyright 2024-2026 Oleg Klenitsky
+ * @license   GPL-2.0-or-later
  */
 
 namespace lite_web_synth;

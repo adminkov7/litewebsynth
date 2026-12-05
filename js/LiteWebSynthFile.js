@@ -6,11 +6,10 @@
  * using the JZZ-midi-SMF library, and handles local file creation and saving.
  *
  * @package    LiteWebSynth
- * @subpackage MidiBuilder
- * @author     Oleg Klenitsky <https://bcr.by>
- * @copyright  2024 Oleg Klenitsky
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
  * @license    GPL-2.0-or-later
- * @since      1.0.0
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 "use strict";

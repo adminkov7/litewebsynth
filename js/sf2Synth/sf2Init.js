@@ -1,11 +1,11 @@
 /**
  * Description: Setting SoundFonts to synth.
  *
- * @package     LiteWebSynth
- * @category    module js
- * @author      Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @copyright
- * @license     GPL-2.0-or-later
+ * @package    LiteWebSynth
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @license    GPL-2.0-or-later
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 var soundFont = null;
@@ -1439,6 +1439,9 @@ async function delPreset_EditorSF2(bankNum, presetNum) {
         record.fileObj = new Blob([finalBuffer], { type: 'audio/x-soundfont' });
         record.is_modified = 1;
 
+        LWS_SF2.parsedChunk = null;
+        LWS_SF2.parsedChunkName = null;
+
         await new Promise((res, rej) => {
             const tx = SoundFontsDB.transaction([LWS_DB.store_sf2], 'readwrite');
             const putReq = tx.objectStore(LWS_DB.store_sf2).put(record);
@@ -1660,6 +1663,9 @@ async function delBank_EditorSF2(id_bank) {
         // 3. Writing an authentic, physically downsized file to the database
         record.fileObj = new Blob([finalBuffer], { type: 'audio/x-soundfont' });
         record.is_modified = 1;
+
+        LWS_SF2.parsedChunk = null;
+        LWS_SF2.parsedChunkName = null;
 
         await new Promise((res, rej) => {
             const tx = SoundFontsDB.transaction([LWS_DB.store_sf2], 'readwrite');
@@ -2036,67 +2042,39 @@ function drawMetaDataSF2(){
  * @return {Promise<number|string>} Resolves with the saved IndexedDB record ID.
  */
 async function addSoundFontToDB(name, blob, existingId = null) {
-  const cleanFileName = name.substring(name.lastIndexOf('/') + 1);
-  console.log(`[LWS-DB] Start of saving to the database: "${cleanFileName}".`);
+  const synthEl = document.getElementById("tinysynth");
+  const worker = synthEl && synthEl.worker ? synthEl.worker : null;
 
-  // --- AUTOMATIC HEADLINE EXTRACTION ---
-  let structureUint8Array = new Uint8Array(0);
-  try {
-    if (typeof prepareLightweightBlob === 'function') {
-      const { lightBlob } = await prepareLightweightBlob(blob);
-      const allBuffer = await lightBlob.arrayBuffer();
-      structureUint8Array = new Uint8Array(allBuffer);
-    }
-  } catch (e) {
-    console.error("[LWS-DB] Error extracting structure:", e);
+  if (!worker) {
+    throw new Error("Background worker is not initialized.");
   }
 
-  // --- SEARCH FOR AN EXISTING ID BY NAME (if existingId is not provided) ---
-  let targetId = existingId;
+  const requestId = Date.now() + "_" + Math.random();
 
-  if (targetId === null || targetId === undefined) {
-    targetId = await new Promise((resolve) => {
-      const transaction = SoundFontsDB.transaction([LWS_DB.store_sf2], 'readonly');
-      const store = transaction.objectStore(LWS_DB.store_sf2);
+  return new Promise((resolve, reject) => {
+    const onMessage = (e) => {
+      if (!e.data || e.data.requestId !== requestId) return;
 
-      // We use the unique index 'sf2_idx' to look up an ID by filename.
-      const index = store.index('sf2_idx');
-      const request = index.getKey(cleanFileName);
-
-      request.onsuccess = (e) => resolve(e.target.result || null);
-      request.onerror = () => resolve(null);
-    });
-  }
-
-  const isUpdate = targetId !== null && targetId !== undefined;
-
-  // --- SINGLE-STEP OVERWRITE OF EXISTING DATA ---
-  const savedId = await new Promise((resolve, reject) => {
-    const transaction = SoundFontsDB.transaction([LWS_DB.store_sf2], 'readwrite');
-    const store = transaction.objectStore(LWS_DB.store_sf2);
-
-    const soundFontRecord = {
-      name: cleanFileName,
-      size: blob.size,
-      addedAt: new Date().toISOString(),
-      is_modified: isUpdate ? 1 : 0,
-      fileObj: blob,
-      structure: structureUint8Array
+      if (e.data.type === "SF2Saved") {
+        worker.removeEventListener("message", onMessage);
+        console.log(`[LWS-SUCCESS] File "${name}" saved via Worker. ID: ${e.data.savedId}`);
+        resolve(e.data.savedId);
+      } else if (e.data.type === "SF2SaveError") {
+        worker.removeEventListener("message", onMessage);
+        reject(new Error(e.data.error));
+      }
     };
 
-    if (isUpdate) {
-      soundFontRecord.id = targetId;
-      console.log(`[LWS-DB] Overwriting an existing file (ID: ${targetId})...`);
-    } else {
-      console.log(`[LWS-DB] Writing a new file to the database...`);
-    }
-
-    const request = store.put(soundFontRecord);
-    request.onsuccess = (e) => resolve(e.target.result);
-    request.onerror = (e) => reject(request.error);
-    transaction.onerror = () => reject(transaction.error);
+    worker.addEventListener("message", onMessage);
+    worker.postMessage({
+      type: "SaveSF2",
+      requestId: requestId,
+      payload: {
+        name: name,
+        blob: blob,
+        existingId: existingId,
+        dbConfig: LWS_DB
+      }
+    });
   });
-
-  console.log(`[LWS-SUCCESS] File "${cleanFileName}" has been successfully added to the database. Final ID: ${savedId}`);
-  return savedId;
 }

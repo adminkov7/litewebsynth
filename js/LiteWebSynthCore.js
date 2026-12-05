@@ -6,11 +6,11 @@
  * real-time MIDI message parsing, and custom HTML element wrapper.
  *
  * @package    LiteWebSynth
- * @subpackage AudioCore
- * @author     Oleg Klenitsky <https://bcr.by>
- * @author     g200kg <https://github.com>
+ * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
+ * @author     g200kg <https://github.com/g200kg/webaudio-tinysynth>
  * @license    GPL-2.0-or-later
- * @since      1.0.0
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 /**
@@ -21,6 +21,11 @@
  * @async
  * @return {Promise<void>}
  */
+
+const LWS_CORE_DIR = document.currentScript
+  ? document.currentScript.src.substring(0, document.currentScript.src.lastIndexOf("/") + 1)
+  : "/wp-content/plugins/litewebsynth/js/";
+
 (function() {
 	/**
 	 * Automatically resumes a suspended Web Audio API AudioContext upon the first user gesture
@@ -983,8 +988,16 @@ function WebAudioTinySynthCore(target) {
 			this.rhythm[9]=1;
 			this.preroll=0.2;
 			this.relcnt=0;
-			setInterval(
-			  async function(){
+
+			/**
+			 * Lookahead MIDI event scheduler and expired voice pruning handler
+			 * triggered by periodic ticks from the background clock Web Worker.
+			 *
+			 * @since 1.1.3
+			 * @async
+			 * @return {Promise<void>}
+			 */
+			const onWorkerTick = async function() {
 				if(++this.relcnt>=3){
 					this.relcnt=0;
 					for(let i=this.notetab.length-1;i>=0;--i){
@@ -1110,7 +1123,41 @@ function WebAudioTinySynthCore(target) {
 					  }
 					}
 				}
-			}.bind(this),30);
+			}.bind(this);
+
+			/**
+			 * Initializes the background clock Web Worker, binds its tick message listener,
+			 * and starts the periodic interval timer.
+			 *
+			 * @since 1.1.3
+			 * @return {void}
+			 */
+			this.worker = new Worker(LWS_CORE_DIR + "LiteWebSynthWorker.js");
+			this.worker.onmessage = function(e) {
+				if (e.data === "Tick") {
+					onWorkerTick();
+				} else if (e.data && e.data.type === "MIDIParsed") {
+					const res = e.data.payload;
+					if (res) {
+						this.typeMidi = res.typeMidi;
+						this.ppqn = res.ppqn;
+						this.record = false;
+						this.maxTick = res.maxTick;
+						this.song = res.song;
+						this.notetab.length = 0;
+						this.timeSignature = res.timeSignature;
+						this.channelsFree = res.channelsFree;
+
+						this.reset();
+						this.locateMIDI(0);
+					}
+					if (this._midiParseResolve) {
+						this._midiParseResolve();
+						this._midiParseResolve = null;
+					}
+				}
+			}.bind(this);
+
 			if(this.debug)
 			  console.log("internalcontext:"+this.internalcontext)
 			if(this.internalcontext){
@@ -1408,6 +1455,11 @@ function WebAudioTinySynthCore(target) {
 			this.notesSF = [];
 			this.programSFname = [];
 			this.programSFnote = [];
+			this.audioNodes = [];
+			this.audioNodesPrm = [];
+			this.audioNodesProg = [];
+
+			if (this.sf2WorkletNode) this.sf2WorkletNode.port.postMessage({ cmd: "ClearSamples" });
 		},
 		/**
 		 * Retrieves the SoundFont preset name for a given bank and preset number.
@@ -1510,6 +1562,9 @@ function WebAudioTinySynthCore(target) {
 		*/
 	  stopMIDI:()=>{
 			this.playing=0;
+
+			if (this.worker) this.worker.postMessage("Stop");
+
 			for(var i=0;i<16;++i)this.allSoundOff(i,this.actx);
 			if(this.arrTrkCh){
 				let speaker;
@@ -1558,283 +1613,32 @@ function WebAudioTinySynthCore(target) {
 			if(!this.song.tempo)this.song.tempo=this.getTempoBPM();
 			this.tick2Time=4*60/this.song.tempo/this.song.timebase;
 			this.playing=1;
+
+			if (this.worker) this.worker.postMessage("Start");
 		},
 		/**
-		 * Parses a Standard MIDI File (SMF Format 0, 1, or 2) binary buffer into timed
-		 * playback events, tempo maps, time signatures, and free channel lists.
+		 * Offloads Standard MIDI File binary parsing to the background Web Worker
+		 * using a Transferable ArrayBuffer copy.
 		 *
-		 * @since 1.0.0
+		 * @since 1.1.3
 		 *
 		 * @param {ArrayBuffer} data Raw binary MIDI file data.
-		 * @return {void}
+		 * @return {Promise<void>} Resolves once the worker finishes parsing and initializes the song state.
 		 */
-		loadMIDI:(data)=>{
-			var timeSignature = [];
-			var channels = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
-
-			/**
-			 * Reads an unsigned 16-bit big-endian integer from a byte array.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Uint8Array} s Byte array buffer.
-			 * @param {number}     i Starting byte offset.
-			 * @return {number} Parsed 16-bit unsigned integer.
-			 */
-			function Get2(s, i) { return (s[i]<<8) + s[i+1]; }
-
-			/**
-			 * Reads an unsigned 24-bit big-endian integer from a byte array.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Uint8Array} s Byte array buffer.
-			 * @param {number}     i Starting byte offset.
-			 * @return {number} Parsed 24-bit unsigned integer.
-			 */
-			function Get3(s, i) { return (s[i]<<16) + (s[i+1]<<8) + s[i+2]; }
-
-			/**
-			 * Reads an unsigned 32-bit big-endian integer from a byte array.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Uint8Array} s Byte array buffer.
-			 * @param {number}     i Starting byte offset.
-			 * @return {number} Parsed 32-bit unsigned integer.
-			 */
-			function Get4(s, i) { return (s[i]<<24) + (s[i+1]<<16) + (s[i+2]<<8) + s[i+3]; }
-
-			/**
-			 * Decodes an ASCII string of a specified length from a byte array.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Uint8Array} s   Byte array buffer.
-			 * @param {number}     i   Starting byte offset.
-			 * @param {number}     len Number of bytes to read.
-			 * @return {string} Decoded string.
-			 */
-			function GetStr(s, i, len) {
-			  return String.fromCharCode.apply(null,s.slice(i,i+len));
-			}
-
-			/**
-			 * Extracts a slice of bytes from a Uint8Array as a standard JavaScript Array.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Uint8Array} s   Byte array buffer.
-			 * @param {number}     i   Starting byte offset.
-			 * @param {number}     len Number of bytes to extract.
-			 * @return {Array<number>} Extracted byte values.
-			 */
-			function GetParams(s, i, len) {
-			  return Array.from(s.slice(i,i+len));
-			}
-
-			/**
-			 * Parses a Standard MIDI File variable-length quantity (VLQ) delta-time value.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Uint8Array} s Byte array buffer.
-			 * @param {number}     i Starting byte offset.
-			 * @return {number} Decoded variable-length integer value.
-			 */
-			function Delta(s, i) {
-			  var v, d;
-			  v = 0;
-			  datalen = 1;
-
-			  // We add a check to ensure that the byte s[i] actually exists.
-			  while(s[i] !== undefined && ((d = s[i]) & 0x80)) {
-			    v = (v<<7) + (d&0x7f);
-			    ++datalen;
-			    ++i;
-			  }
-
-			  // If we have gone beyond the bounds of the array, d will be undefined.
-			  // In this case, we return 0 (or alternatively, you could return null/NaN to explicitly signal a stop).
-			  d = s[i];
-			  if (d === undefined) {
-			    return 0;
-			  }
-
-			  return (v<<7)+d;
-			}
-
-			/**
-			 * Parses a single MIDI track event (channel message, SysEx, or Meta event) and appends it to the song structure.
-			 *
-			 * @since 1.0.0
-			 *
-			 * @param {Object}        song          Target song object storing parsed events and metadata.
-			 * @param {number}        tick          Current cumulative MIDI tick timestamp.
-			 * @param {Uint8Array}    s             Track byte array buffer.
-			 * @param {number}        i             Current byte offset within the track buffer.
-			 * @param {number}        numtrk        Current track index.
-			 * @param {Array<Object>} timeSignature Array collecting tempo and time signature meta events.
-			 * @param {Array<number>} channels      Array of unassigned MIDI channel indices.
-			 * @return {number} Returns 1 if End-of-Track (0x2F) meta event is encountered, otherwise 0.
-			 */
-			function Msg(song,tick,s,i,numtrk,timeSignature,channels){
-			  var v=s[i];
-			  datalen=1;
-			  if((v&0x80)==0)
-				v=runst,datalen=0;
-			  runst=v;
-			  switch(v&0xf0){
-				  case 0xc0: case 0xd0:
-					let ch = v&0xf0>>4;
-					let idx = channels.indexOf(ch);
-					if(-1 !== idx) channels.splice(idx, 1);
-					song.ev.push({t:tick,m:[v,s[i+datalen]]});
-					datalen+=1;
-					break;
-				  case 0xf0:
-					switch(v) {
-						case 0xf0:
-						case 0xf7:
-							var len=Delta(s,i+1);
-							datastart=1+datalen;
-							var exd=Array.from(s.slice(i+datastart,i+datastart+len));
-							exd.unshift(0xf0);
-							song.ev.push({t:tick,m:exd});
-							/*
-								var sysex=[];
-								for(var jj=0;jj<len;++jj)
-								  sysex.push(s[i+datastart+jj].toString(16));
-								if(this.debug)
-								  console.log(sysex);
-							*/
-							datalen+=len+1;
-							break;
-						  case 0xff:
-								var len = Delta(s, i + 2);
-								datastart = 2+datalen;
-								datalen = len+datalen+2;
-								switch(s[i+1]) {
-									case 0x01:
-									  song.metatext+=GetStr(s, i + datastart, datalen - 3);
-									  break;
-									case 0x02:
-									  song.copyright+=GetStr(s, i + datastart, datalen - 3);
-									  break;
-									case 0x03:
-
-									  break;
-									case 0x2f:
-									  return 1;
-									case 0x51:
-									  var val = Math.floor(60000000 / Get3(s, i + 3));
-									  song.ev.push({t:tick, m:[0xff51, val]});
-									  if(undefined == song.tempoBPM) song.tempoBPM = val;
-									  timeSignature.push({type:0xff ,subtype:0x51 ,tick:tick, tempoBPM:val});
-									  break;
-									case 0x58:
-									  timeSignature.push({type:0xff ,subtype:0x58 ,tick:tick, timeSignature: GetParams(s, i + datastart, datalen-3)});
-									  break;
-								}
-							break;
-				}
-				break;
-				  default:
-					song.ev.push({t:tick,m:[v,s[i+datalen],s[i+datalen+1]]});
-					datalen+=2;
-			  }
-			  return 0;
-			}
+		loadMIDI: (data) => {
 			this.stopMIDI();
-			var s=new Uint8Array(data);
-			var datalen = 0, datastart = 0, runst = 0x90;
-			var idx = 0;
-			var hd = s.slice(0,  4);
-			if(hd.toString()!="77,84,104,100")  //MThd
-			  return;
-			var len = Get4(s, 4);
-			var tp = Get2(s, 8);
-			var numtrk = Get2(s, 10);
-
 			this.dataBuffer = data;
-			this.typeMidi = tp;
-			this.ppqn = Get2(s, 12);
 
-			this.record = false;
-
-			this.maxTick=0;
-			var tb = Get2(s, 12)*4;
-			idx = (len + 8);
-			this.song={copyright:"",metatext:"",text:"",tempo:"",timebase:tb,ev:[]};
-
-			for (let tr = 0; tr < numtrk; ++tr) {
-			    hd = s.slice(idx, idx + 4);
-			    len = Get4(s, idx + 4); // len содержит точную длину дорожки в байтах
-
-			    if (hd.toString() == "77,84,114,107") { // MTrk
-			        this.notetab.length = 0;
-			        var tick = 0;
-			        var j = 0;
-
-			        for (;;) {
-			            // PROTECTION 1: If j has reached or exceeded the track length (len), exit
-			            // We also check the physical boundaries of array s, in case the file is corrupted.
-			            if (j >= len || (idx + 8 + j) >= s.length) {
-			                break;
-			            }
-
-			            tick += Delta(s, idx + 8 + j);
-
-			            // Checking for NaN
-			            if (Number.isNaN(datalen) || Number.isNaN(j) || Number.isNaN(tick)) {
-			                console.log("Найдено NaN!", { datalen, j, tick });
-			                break;
-			            }
-
-			            j += datalen;
-
-			            // PROTECTION 2: Re-check before calling Msg
-			            if (j >= len || (idx + 8 + j) >= s.length) {
-			                break;
-			            }
-
-			            var e = Msg(this.song, tick, s, idx + 8 + j, tr, timeSignature, channels);
-			            j += datalen;
-
-			            // Exit at the end-of-track marker (if present)
-			            if (e) break;
-			        }
-
-			        if (tick > this.maxTick) this.maxTick = tick;
-			    }
-			    idx += (len + 8); // Skip to the next track
-			}
-
-			//swap array elements
-			for(let i=0; i<timeSignature.length; i++){
-				if(timeSignature[i+1] &&
-				timeSignature[i].tick == timeSignature[i+1].tick &&
-				81 == timeSignature[i].subtype &&
-				88 == timeSignature[i+1].subtype){
-					[timeSignature[i], timeSignature[i+1]]  = [timeSignature[i+1], timeSignature[i]];
+			return new Promise((resolve) => {
+				if (!this.worker) {
+					resolve();
+					return;
 				}
-			}
-			//delete dublicate record
-			for(let i=0; i<timeSignature.length; i++){
-				if(timeSignature[i+1] &&
-					timeSignature[i].tick == timeSignature[i+1].tick &&
-					timeSignature[i].subtype == timeSignature[i+1].subtype){
-					timeSignature.splice(i, 1);
-					break;
-				}
-			}
-			this.timeSignature = timeSignature;
-			this.channelsFree  = channels;
-
-			this.song.ev.sort(function(x,y){return x.t-y.t});
-			this.reset();
-			this.locateMIDI(0);
-	  },
+				this._midiParseResolve = resolve;
+				const transferCopy = data.slice(0);
+				this.worker.postMessage({ type: "ParseMIDI", buffer: transferCopy }, [transferCopy]);
+			});
+		},
 		/**
 		 * Returns the list of unused MIDI channels (0-15) available in the loaded MIDI file.
 		 *
@@ -2496,6 +2300,7 @@ function WebAudioTinySynthCore(target) {
 						i--;
 					}
 				}
+				if (this.sf2WorkletNode) this.sf2WorkletNode.port.postMessage({ cmd: "AllSoundOff" });
 	  	}
 	  },
 		/**
@@ -2687,7 +2492,7 @@ function WebAudioTinySynthCore(target) {
 
 				if(null !== dataNote){
 					let preset = dataNote.preset;
-					let vol = this.chvol[ch].gain.value/3;
+					let vol = this.chvol[ch].gain.value * 0.75;
 					let vel = v;
 					let exp = this.ex[ch];
 
@@ -3153,6 +2958,30 @@ function WebAudioTinySynthCore(target) {
 			this.setMasterVol();
 			this.out.connect(this.comp);
 			this.comp.connect(this.dest);
+
+			// Initializing AudioWorklet for sf2Player
+			this.sf2WorkletNode = null;
+			if (this.actx.audioWorklet && typeof AudioWorkletNode !== "undefined") {
+				this.actx.audioWorklet.addModule(LWS_CORE_DIR + "LiteWebSynthWorklet.js")
+					.then(() => {
+						this.sf2WorkletNode = new AudioWorkletNode(this.actx, "litewebsynth-processor", {
+							numberOfInputs: 0,
+							numberOfOutputs: 1,
+							outputChannelCount: [2]
+						});
+						this.sf2WorkletNode.connect(this.out);
+						this.sf2WorkletNode.port.onmessage = (e) => {
+							if (e.data && e.data.cmd === "Pong") {
+								console.log("[LWS-Worklet] Audio stream active, sampleRate:", e.data.sampleRate);
+							}
+						};
+						this.sf2WorkletNode.port.postMessage({ cmd: "Ping" });
+					})
+					.catch((err) => {
+						console.warn("[LWS-Worklet] Failed to load module; using standard path:", err);
+					});
+			}
+
 			this.chvol=[]; this.chmod=[]; this.chpan=[];
 			this.wave={"w9999":this._createWave("w9999")};
 			this.lfo=this.actx.createOscillator();

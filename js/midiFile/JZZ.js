@@ -3,7 +3,6 @@
  * List of tools: str - 2635;
  *
  * @package     LiteWebSynth
- * @category    module js
  * @author      https://github.com/jazz-soft/JZZ
  * @copyright   Copyright (c) 2018 jazz-soft Sema, pearcemerritt Pearce Merritt
  * @license     GPL-2.0-or-later

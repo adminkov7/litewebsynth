@@ -1,21 +1,20 @@
 <?php
 /**
- * Plugin Name: LiteWebSynth
- * Plugin URI: https://wordpress.org/plugins/litewebsynth/
- * Description: Web synthesizer with a MIDI keyboard. Created using artificial intelligence.
- * Version: 1.1.2
- * Requires PHP: 8.0
- * Author: Oleg Klenitsky
- * Author URI: https://adminkov.bcr.by/
- * License: GPLv2 or later
- * License URI: https://gnu.org
- * Text Domain: litewebsynth
+ * Plugin Name:       LiteWebSynth
+ * Plugin URI:        https://wordpress.org/plugins/litewebsynth/
+ * Description:       Web synthesizer with a MIDI keyboard. Created using artificial intelligence.
+ * Version:           2.0.0
+ * Requires at least: 6.2
+ * Requires PHP:      8.0
+ * Author:            Oleg Klenitsky
+ * Author URI:        https://adminkov.bcr.by/midi/
+ * License:           GPLv2 or later
+ * Text Domain:       litewebsynth
  *
- * @package     LiteWebSynth
- * @category    Core Modules
- * @author      Oleg Klenitsky
- * @copyright   2024 Oleg Klenitsky
- * @license     GPL-2.0-or-later
+ * @package   LiteWebSynth
+ * @author    Oleg Klenitsky
+ * @copyright 2024-2026 Oleg Klenitsky
+ * @license   GPL-2.0-or-later
  */
 
 if ( ! defined( 'ABSPATH' ) ) {

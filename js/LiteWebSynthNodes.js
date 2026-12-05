@@ -6,11 +6,10 @@
  * real-time AudioParam property inspector panel on an HTML5 Canvas.
  *
  * @package    LiteWebSynth
- * @subpackage AudioGraph
  * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
- * @copyright  2024 Oleg Klenitsky
  * @license    GPL-2.0-or-later
- * @since      1.0.0
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 "use strict";
@@ -52,14 +51,17 @@ var GridNodes = [
  * @property {Object} AudioDestinationNode   Pin offsets for AudioDestinationNode ('in').
  * @property {Object} DynamicsCompressorNode Pin offsets for DynamicsCompressorNode ('in', 'th', 'kn', 'ra', 'at', 're', 'out').
  */
-var Nodes_pins = {"GainNode": {"in": "0,25", "gain": "0,40", "out": "70,25"},
-									"OscillatorNode": {"f": "0,25", "d": "0,40", "out": "90,25"},
-									"AudioBufferSourceNode": {"b": "0,25", "d": "0,40", "out": "90,25"},
-									"StereoPannerNode": {"in": "0,25", "pan": "0,42", "out": "110,25"},
-									"ConvolverNode": {"in": "0,25", "out": "90,25"},
-									"AnalyserNode": {"in": "0,25", "out": "90,25"},
-									"AudioDestinationNode": {"in": "0,12"},
-									"DynamicsCompressorNode": {"in": "0,20", "th": "0,32", "kn": "0,42", "ra": "0,52", "at": "0,62", "re": "0,72", "out": "150,40"}};
+var Nodes_pins = {
+	"GainNode": {"in": "0,25", "gain": "0,40", "out": "70,25"},
+	"OscillatorNode": {"f": "0,25", "d": "0,40", "out": "90,25"},
+	"AudioBufferSourceNode": {"b": "0,25", "d": "0,40", "out": "90,25"},
+	"StereoPannerNode": {"in": "0,25", "pan": "0,42", "out": "110,25"},
+	"ConvolverNode": {"in": "0,25", "out": "90,25"},
+	"AnalyserNode": {"in": "0,25", "out": "90,25"},
+	"AudioDestinationNode": {"in": "0,12"},
+	"DynamicsCompressorNode": {"in": "0,20", "th": "0,32", "kn": "0,42", "ra": "0,52", "at": "0,62", "re": "0,72", "out": "150,40"},
+	"AudioWorkletNode": {"in": "0,50", "out": "305,60"}
+};
 
 /**
  * Bounding box dimensions ('x' width, 'y' height in pixels) for each rendered Web Audio node block.
@@ -67,14 +69,17 @@ var Nodes_pins = {"GainNode": {"in": "0,25", "gain": "0,40", "out": "70,25"},
  * @since 1.0.0
  * @type {Object}
  */
-var Nodes_size = {"GainNode": {"x": "70", "y": "50"},
-									"OscillatorNode": {"x": "90", "y": "50"},
-									"AudioBufferSourceNode": {"x": "90", "y": "50"},
-									"StereoPannerNode": {"x": "110", "y": "50"},
-									"ConvolverNode": {"x": "90", "y": "50"},
-									"AnalyserNode": {"x": "90", "y": "50"},
-									"AudioDestinationNode": {"x": "190", "y": "25"},
-									"DynamicsCompressorNode": {"x": "150", "y": "80"}};
+var Nodes_size = {
+	"GainNode": {"x": "70", "y": "50"},
+	"OscillatorNode": {"x": "90", "y": "50"},
+	"AudioBufferSourceNode": {"x": "90", "y": "50"},
+	"StereoPannerNode": {"x": "110", "y": "50"},
+	"ConvolverNode": {"x": "90", "y": "50"},
+	"AnalyserNode": {"x": "90", "y": "50"},
+	"AudioDestinationNode": {"x": "190", "y": "25"},
+	"DynamicsCompressorNode": {"x": "150", "y": "80"},
+	"AudioWorkletNode": {"x": "305", "y": "120"}
+};
 
 /**
  * Active voice-level node positions on the canvas for hit-testing and line routing.
@@ -128,6 +133,64 @@ async function drawInfoBox(){
 		//Name audioNode.
 		ctxGraph.fillStyle = "#37474F";
 		ctxGraph.textAlign = "left";
+
+		if ("AudioWorkletNode" == audiograph_node_click) {
+			const wn = synth.sf2WorkletNode;
+			ctxGraph.fillText("AudioWorkletNode", 725, 18);
+
+			ctxGraph.font = "normal 13px sans-serif";
+			ctxGraph.fillText("processor", 725, 40);
+			ctxGraph.fillText("litewebsynth-processor", 830, 40);
+
+			if (wn) {
+				ctxGraph.fillText("channelCount", 725, 58);
+				ctxGraph.fillText(wn.channelCount, 890, 58);
+
+				ctxGraph.fillText("channelCountMode", 725, 74);
+				ctxGraph.fillText(wn.channelCountMode, 890, 74);
+
+				ctxGraph.fillText("channelInterpretation", 725, 90);
+				ctxGraph.fillText(wn.channelInterpretation, 890, 90);
+
+				ctxGraph.fillText("numberOfInputs", 725, 106);
+				ctxGraph.fillText(wn.numberOfInputs, 890, 106);
+
+				ctxGraph.fillText("numberOfOutputs", 725, 122);
+				ctxGraph.fillText(wn.numberOfOutputs, 890, 122);
+			}
+
+			ctxGraph.font = "bold 14px sans-serif";
+			ctxGraph.fillText("DSP Engine Specs", 725, 148);
+
+			ctxGraph.font = "normal 13px sans-serif";
+			ctxGraph.fillText("maxPolyphony", 725, 166);
+			ctxGraph.fillText("64 voices", 890, 166);
+
+			ctxGraph.fillText("renderQuantum", 725, 182);
+			ctxGraph.fillText("128 frames", 890, 182);
+
+			ctxGraph.fillText("resampling", 725, 198);
+			ctxGraph.fillText("Linear Interp", 890, 198);
+
+			ctxGraph.fillText("envelope", 725, 214);
+			ctxGraph.fillText("6-stage DAHDSR", 870, 214);
+
+			if (wn && wn.context) {
+				ctxGraph.font = "bold 14px sans-serif";
+				ctxGraph.fillText("context: AudioContext", 725, 240);
+
+				ctxGraph.font = "normal 13px sans-serif";
+				ctxGraph.fillText("sampleRate", 725, 258);
+				ctxGraph.fillText(wn.context.sampleRate + " Hz", 890, 258);
+
+				ctxGraph.fillText("baseLatency", 725, 274);
+				ctxGraph.fillText(wn.context.baseLatency, 890, 274);
+
+				ctxGraph.fillText("outputLatency", 725, 290);
+				ctxGraph.fillText(wn.context.outputLatency.toFixed(3), 890, 290);
+			}
+			return;
+		}
 
 		for(let i = 0; i < AllaudioNodesPrm.length; i++){
 			if (audiograph_node_click == AllaudioNodesPrm[i].nodeName) {
@@ -589,9 +652,9 @@ function createGridNodes(){
 	  ctxGraph.font = "bold 16px sans-serif";
 	  ctxGraph.fillStyle = "#7F7F7F";
 	  ctxGraph.textAlign = "left";
-	  ctxGraph.fillText(head_audiograph_prog_num, 520, 30);
-	  ctxGraph.fillText(head_audiograph_prog_name, 520, 50);
-	  ctxGraph.fillText(head_audiograph_note_name, 520, 70);
+	  ctxGraph.fillText(head_audiograph_prog_num, 520, 20);
+	  ctxGraph.fillText(head_audiograph_prog_name, 520, 40);
+	  ctxGraph.fillText(head_audiograph_note_name, 520, 60);
 
 		// Box width
 		let bw = audiograph.width;
@@ -788,7 +851,7 @@ function audioNodesProgName() {
 
 /**
  * Draws connecting patch lines between voice-level oscillators, buffer sources,
- * gain nodes, FM modulation targets, and stereo panners.
+ * gain nodes, FM modulation targets, stereo panners, and AudioWorkletNode.
  *
  * @since 1.0.0
  * @return {boolean|undefined} True upon completing line rendering, or undefined if no nodes exist.
@@ -844,7 +907,7 @@ function audioNodeLinks(){
 
 		// Node2---------------------------------------------
 		let node2 = Nodes_pos.filter((el2) => {
-		let nodeName = nodes.node2.replace("/f", "");
+			let nodeName = nodes.node2.replace("/f", "");
 			let search2 = JSON.stringify(el2).indexOf(nodeName);
 			if (-1 != search2) {
 				return search2;
@@ -882,15 +945,31 @@ function audioNodeLinks(){
 		ctxGraph.lineTo(node2_X2, node2_Y2);
 		ctxGraph.stroke();
 	});
-	// Another connection.
-	ctxGraph.beginPath();
-	ctxGraph.moveTo(716, 134);
-	ctxGraph.lineTo(716, 190);
-	ctxGraph.lineTo(475, 190);
-	ctxGraph.lineTo(475, 220);
-	ctxGraph.lineTo(5, 220);
-	ctxGraph.lineTo(5, 250);
-	ctxGraph.stroke();
+
+	// Another connection (to Master Gain Volume)
+	if ("GM" != standMidi && 9 != curCh) {
+		// Standard line for GS|XG mode (from StereoPannerNode)
+		ctxGraph.beginPath();
+		ctxGraph.moveTo(700, 120);
+		ctxGraph.lineTo(710, 120);
+		ctxGraph.lineTo(710, 200);
+		ctxGraph.lineTo(475, 200);
+		ctxGraph.lineTo(475, 220);
+		ctxGraph.lineTo(5, 220);
+		ctxGraph.lineTo(5, 250);
+		ctxGraph.stroke();
+	} else {
+		// Standard line for GM mode (from StereoPannerNode)
+		ctxGraph.beginPath();
+		ctxGraph.moveTo(716, 134);
+		ctxGraph.lineTo(716, 190);
+		ctxGraph.lineTo(475, 190);
+		ctxGraph.lineTo(475, 220);
+		ctxGraph.lineTo(5, 220);
+		ctxGraph.lineTo(5, 250);
+		ctxGraph.stroke();
+	}
+
 	//Add comments.
 	ctxGraph.font = "11px sans-serif";
 	ctxGraph.fillStyle = "black";
@@ -937,6 +1016,31 @@ function drawAudioNodes(){
 
 	Nodes_pos = [];
 
+	if ("GM" != standMidi && 9 != curCh) {
+		GraphStructureSF2();
+
+		if (audioNodes && audioNodes.length > 0) {
+			var sfNodes = audioNodes.filter((el) => JSON.stringify(el).indexOf("StereoPannerNode") != -1);
+			if (sfNodes.length > 0) {
+				StereoPannerNode(sfNodes[0].node2, GridNodes[5][2]);
+				Nodes_pos.push({"node": sfNodes[0].node2, "posXY": GridNodes[5][2]});
+
+				GainNode(sfNodes[0].node1, GridNodes[4][2]);
+				Nodes_pos.push({"node": sfNodes[0].node1, "posXY": GridNodes[4][2]});
+
+				var prevNodes = audioNodes.filter((el) => el.node2 == sfNodes[0].node1);
+				if (prevNodes.length > 0) {
+					AudioBufferSourceNode(prevNodes[0].node1, GridNodes[3][2]);
+					Nodes_pos.push({"node": prevNodes[0].node1, "posXY": GridNodes[3][2]});
+				}
+			}
+		} else {
+			AudioWorkletGraphNode("AudioWorkletNode", "395,70");
+			Nodes_pos.push({"node": "AudioWorkletNode", "posXY": "395,70"});
+		}
+		return true;
+	}
+
 	if(undefined == audioNodes){
 		document.getElementById("inform_panel").innerHTML = "Press the music key";
 		return;
@@ -970,9 +1074,10 @@ function drawAudioNodes(){
 			GainNode(nodes[0].node1, GridNodes[3][2], "Ch");
 			Nodes_pos.push({"node": nodes[0].node1, "posXY": GridNodes[3][2]});
 		}else{
-			GraphStructureSF2(); //рисунок структуры SoundFonts
+			GraphStructureSF2();
 			AudioBufferSourceNode(nodes[0].node1, GridNodes[3][2]);
 			Nodes_pos.push({"node": nodes[0].node1, "posXY": GridNodes[3][2]});
+			return true;
 		}
 	}else if(2 == nodes.length) {
 		// place to cell [3][1] and [3][3]
@@ -1254,89 +1359,90 @@ function GraphStructureSF2(){
 	ctxGraph.fillStyle = "#00D5CE";
 
 	ctxGraph.beginPath();
-	ctxGraph.roundRect(20, 20,300,190,[5]);
-	ctxGraph.rect(30, 30, 280, 50);
+	ctxGraph.roundRect(10, 20,300,190,[5]);
+	ctxGraph.rect(20, 30, 280, 50);
 	ctxGraph.fill();
 	ctxGraph.stroke();
 
 	ctxGraph.beginPath();
 	ctxGraph.fillStyle = "#E3E3E3";
-	ctxGraph.roundRect(40, 35,80,40,[5]);
-	ctxGraph.roundRect(190, 100,120,40,[5]);
-	ctxGraph.roundRect(220, 35,80,40,[5]);
-	ctxGraph.roundRect(30, 100,120,40,[5]);
-	ctxGraph.roundRect(110, 160,120,40,[5]);
+	ctxGraph.roundRect(30, 35,80,40,[5]);
+	ctxGraph.roundRect(180, 100,120,40,[5]);
+	ctxGraph.roundRect(210, 35,80,40,[5]);
+	ctxGraph.roundRect(20, 100,120,40,[5]);
+	ctxGraph.roundRect(100, 160,120,40,[5]);
 	ctxGraph.fill();
 	ctxGraph.stroke();
 
 	ctxGraph.beginPath();
 	ctxGraph.fillStyle = "black";
-  ctxGraph.font = "normal 11px arial";
+  ctxGraph.font = "normal 12px arial";
+  ctxGraph.textAlign = "left";
 
-  ctxGraph.fillText("SoundFonts", 140, 15);
+  ctxGraph.fillText("SoundFonts", 130, 15);
 
-	ctxGraph.fillText("preset 0", 60, 50);
-	ctxGraph.fillText("keyRange 0", 50, 65);
+	ctxGraph.fillText("preset 0", 50, 50);
+	ctxGraph.fillText("keyRange 0", 40, 65);
 
-	ctxGraph.fillText("active zones", 140, 50);
+	ctxGraph.fillText("active zones", 130, 50);
 
-	ctxGraph.fillText("preset n", 240, 50);
-	ctxGraph.fillText("keyRange n", 230, 65);
+	ctxGraph.fillText("preset n", 230, 50);
+	ctxGraph.fillText("keyRange n", 220, 65);
 
 	ctxGraph.stroke();
 
 	ctxGraph.beginPath();
+	ctxGraph.arc(150, 60, 2, 0, 2 * Math.PI);
+	ctxGraph.moveTo(160, 60);
 	ctxGraph.arc(160, 60, 2, 0, 2 * Math.PI);
 	ctxGraph.moveTo(170, 60);
 	ctxGraph.arc(170, 60, 2, 0, 2 * Math.PI);
-	ctxGraph.moveTo(180, 60);
-	ctxGraph.arc(180, 60, 2, 0, 2 * Math.PI);
 	ctxGraph.fill();
 
-	ctxGraph.fillText("Generators", 60, 125);
-	ctxGraph.fillText("Modulators", 220, 125);
-	ctxGraph.fillText("Sample", 150, 180);
-	ctxGraph.fillText("Buffer", 325, 115);
+	ctxGraph.fillText("Generators", 50, 125);
+	ctxGraph.fillText("Modulators", 210, 125);
+	ctxGraph.fillText("Sample", 140, 180);
+	ctxGraph.fillText("MessagePort", 315, 115);
 
 	ctxGraph.stroke();
 
 	ctxGraph.beginPath();
-	ctxGraph.moveTo(170, 80);
-	ctxGraph.lineTo(170, 120);
-	ctxGraph.arc(170, 120, 2, 0, 2 * Math.PI);
-	ctxGraph.moveTo(150, 120);
-	ctxGraph.lineTo(190, 120);
+	ctxGraph.moveTo(160, 80);
+	ctxGraph.lineTo(160, 120);
+	ctxGraph.arc(160, 120, 2, 0, 2 * Math.PI);
+	ctxGraph.moveTo(140, 120);
+	ctxGraph.lineTo(180, 120);
 
 	//left arrow
-	ctxGraph.moveTo(155, 118);
-	ctxGraph.lineTo(150, 120);
-	ctxGraph.lineTo(155, 122);
+	ctxGraph.moveTo(145, 118);
+	ctxGraph.lineTo(145, 120);
+	ctxGraph.lineTo(145, 122);
 
 	//right arrow
-	ctxGraph.moveTo(185, 118);
-	ctxGraph.lineTo(190, 120);
-	ctxGraph.lineTo(185, 122);
+	ctxGraph.moveTo(175, 118);
+	ctxGraph.lineTo(180, 120);
+	ctxGraph.lineTo(175, 122);
 
 	//left arrow
-	ctxGraph.moveTo(235, 178);
-	ctxGraph.lineTo(230, 180);
-	ctxGraph.lineTo(235, 182);
+	ctxGraph.moveTo(225, 178);
+	ctxGraph.lineTo(220, 180);
+	ctxGraph.lineTo(225, 182);
 
 	//right arrow
-	ctxGraph.moveTo(105, 178);
-	ctxGraph.lineTo(110, 180);
-	ctxGraph.lineTo(105, 182);
+	ctxGraph.moveTo(95, 178);
+	ctxGraph.lineTo(100, 180);
+	ctxGraph.lineTo(95, 182);
 
-	ctxGraph.moveTo(80, 140);
-	ctxGraph.lineTo(80, 180);
-	ctxGraph.lineTo(110, 180);
+	ctxGraph.moveTo(70, 140);
+	ctxGraph.lineTo(70, 180);
+	ctxGraph.lineTo(100, 180);
 
-	ctxGraph.moveTo(260, 140);
-	ctxGraph.lineTo(260, 180);
-	ctxGraph.lineTo(230, 180);
+	ctxGraph.moveTo(250, 140);
+	ctxGraph.lineTo(250, 180);
+	ctxGraph.lineTo(220, 180);
 
-	ctxGraph.moveTo(320, 120);
-	ctxGraph.lineTo(360, 120);
+	ctxGraph.moveTo(310, 120);
+	ctxGraph.lineTo(390, 120);
 
 	ctxGraph.stroke();
 
@@ -1750,6 +1856,124 @@ function AnalyserNode(name, GridNodes) {
 
 	ctxGraph.beginPath();
 	ctxGraph.arc(90+posX, 25+posY, 4, 0, 2 * Math.PI);
+	ctxGraph.fill();
+	ctxGraph.stroke();
+}
+
+/**
+ * Draws a detailed architectural block diagram of the `AudioWorkletNode`
+ * (`litewebsynth-processor`) showing its internal PCM interpolation,
+ * DAHDSR envelope, and stereo panning stages on the canvas.
+ *
+ * @since 2.0.0
+ *
+ * @param {string} name      Node label.
+ * @param {string} GridNodes Canvas coordinate string `'x,y'`.
+ * @return {void}
+ */
+function AudioWorkletGraphNode(name, GridNodes) {
+	let ch = document.getElementById("ch");
+
+	GridNodes = GridNodes.split(",");
+	let posX = parseInt(GridNodes[0]); // 395
+	let posY = parseInt(GridNodes[1]); // 85
+
+	const boxW = 305;
+	const boxH = 120;
+
+	// Main outer container (purple theme matching AudioBufferSourceNode)
+	ctxGraph.lineWidth = 0.8;
+	ctxGraph.strokeStyle = "#000000";
+	ctxGraph.fillStyle = "#905096";
+
+	ctxGraph.beginPath();
+	ctxGraph.roundRect(posX, posY, boxW, boxH, [6]);
+	ctxGraph.fill();
+	ctxGraph.stroke();
+
+	// Header title & channel badge
+	ctxGraph.font = "bold 12px sans-serif";
+	ctxGraph.fillStyle = "white";
+	ctxGraph.textAlign = "left";
+	ctxGraph.fillText("AudioWorkletNode", posX + 12, posY + 16);
+
+	ctxGraph.font = "11px sans-serif";
+	ctxGraph.fillStyle = "#E1BEE7";
+	ctxGraph.textAlign = "right";
+	ctxGraph.fillText("litewebsynth-processor | Ch" + (ch ? ch.value : "1"), posX + boxW - 10, posY + 16);
+
+	// Helper to draw internal DSP stage boxes
+	function drawSubStage(x, y, w, h, title, sub1, sub2) {
+		ctxGraph.fillStyle = "#F3E5F5";
+		ctxGraph.strokeStyle = "#4A148C";
+		ctxGraph.lineWidth = 0.7;
+		ctxGraph.beginPath();
+		ctxGraph.roundRect(x, y, w, h, [4]);
+		ctxGraph.fill();
+		ctxGraph.stroke();
+
+		ctxGraph.fillStyle = "#1A237E";
+		ctxGraph.font = "bold 11px sans-serif";
+		ctxGraph.textAlign = "center";
+		ctxGraph.fillText(title, x + w / 2, y + 14);
+
+		ctxGraph.fillStyle = "#37474F";
+		ctxGraph.font = "10px sans-serif";
+		ctxGraph.fillText(sub1, x + w / 2, y + 27);
+		if (sub2) {
+			ctxGraph.fillText(sub2, x + w / 2, y + 38);
+		}
+	}
+
+	// Stage 1: PCM Resampler & Loop
+	const s1X = posX + 12, s1Y = posY + 25, s1W = 132, s1H = 42;
+	drawSubStage(s1X, s1Y, s1W, s1H, "1. PCM & Pitch", "Linear Interp / step", "startLoop .. endLoop");
+
+	// Stage 2: DAHDSR Volume Envelope
+	const s2X = posX + 160, s2Y = posY + 25, s2W = 132, s2H = 42;
+	drawSubStage(s2X, s2Y, s2W, s2H, "2. DAHDSR Env", "Delay-Atk-Hold-Dec", "Sustain / Release");
+
+	// Stage 3: Stereo Equal-Power Panner & Mixer
+	const s3X = posX + 55, s3Y = posY + 75, s3W = 195, s3H = 36;
+	drawSubStage(s3X, s3Y, s3W, s3H, "3. Stereo Pan & Polyphony Mixer", "gainL / gainR (64 voices -> outL/R)", "");
+
+	// Internal routing arrows
+	ctxGraph.strokeStyle = "#FFFFFF";
+	ctxGraph.fillStyle = "#FFFFFF";
+	ctxGraph.lineWidth = 1.2;
+
+	// Arrow Stage 1 -> Stage 2
+	ctxGraph.beginPath();
+	ctxGraph.moveTo(s1X + s1W, s1Y + s1H / 2);
+	ctxGraph.lineTo(s2X, s2Y + s2H / 2);
+	ctxGraph.lineTo(s2X - 5, s2Y + s2H / 2 - 3);
+	ctxGraph.moveTo(s2X, s2Y + s2H / 2);
+	ctxGraph.lineTo(s2X - 5, s2Y + s2H / 2 + 3);
+	ctxGraph.stroke();
+
+	// Arrow Stage 2 -> Stage 3
+	ctxGraph.beginPath();
+	ctxGraph.moveTo(s2X + s2W / 2, s2Y + s2H);
+	ctxGraph.lineTo(s2X + s2W / 2, s3Y + s3H / 2);
+	ctxGraph.lineTo(s3X + s3W, s3Y + s3H / 2);
+	ctxGraph.lineTo(s3X + s3W + 5, s3Y + s3H / 2 - 3);
+	ctxGraph.moveTo(s3X + s3W, s3Y + s3H / 2);
+	ctxGraph.lineTo(s3X + s3W + 5, s3Y + s3H / 2 + 3);
+	ctxGraph.stroke();
+
+	// Input pin (from SoundFonts Buffer at y = 120)
+	ctxGraph.fillStyle = "#4CAF50";
+	ctxGraph.lineWidth = 1;
+	ctxGraph.strokeStyle = "#000000";
+	ctxGraph.beginPath();
+	ctxGraph.arc(posX, posY + 50, 4, 0, 2 * Math.PI);
+	ctxGraph.fill();
+	ctxGraph.stroke();
+
+	// Output pin (to Master Gain Volume)
+	ctxGraph.fillStyle = "#E91E63";
+	ctxGraph.beginPath();
+	ctxGraph.arc(posX + boxW, posY + 50, 4, 0, 2 * Math.PI);
 	ctxGraph.fill();
 	ctxGraph.stroke();
 }

@@ -4,9 +4,8 @@ Tags: midi, synthesizer, audio to midi, music notation, soundfont
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 2.0.0
 License: GPLv2
-License URI: https://gnu.org
 Initiation:	Dedicated to brother Igor Klenitsky
 
 Browser-based GM/GS/XG synthesizer, multi-track MIDI sequencer, sheet music viewer, and local AI Audio-to-MIDI converter for WordPress.
@@ -82,6 +81,10 @@ This plugin integrates with third-party services and local libraries for audio p
 = 1.1.2 =
 
 * Added local browser-based AI conversion of WAV/MP3 files to MIDI.
+
+= 2.0.0 =
+
+* Added Web Worker and AudioWorklet support for multi-threaded audio synthesis.
 
 == Frequently Asked Questions ==
 

@@ -5,10 +5,10 @@
  * multi-track sequencer views, oscilloscope controls, and file import/export workflows.
  *
  * @package    LiteWebSynth
- * @subpackage CoreInterface
  * @author     Oleg Klenitsky <https://adminkov.bcr.by/midi/>
  * @license    GPL-2.0-or-later
- * @since      1.0.0
+ * @copyright  2024-2026 Oleg Klenitsky
+ * @since      2.0.0
  */
 
 "use strict";
@@ -1189,8 +1189,8 @@ async function applySmartPreload(arrBanksInstr) {
 * @param {ArrayBuffer} arrBuffer Raw binary MIDI file data.
 * @return {void}
 */
-function loadMidiAdd(arrBuffer){
-  synth.loadMIDI(arrBuffer);
+async function loadMidiAdd(arrBuffer){
+  await synth.loadMIDI(arrBuffer);
   midiFile = new MIDIFile(arrBuffer);
 
   //Reset other prm
@@ -4625,6 +4625,13 @@ function audiograph_check_pos(e){
           audiograph_node = Nodes_pos[i].node;
         }
         break;
+      case "AudioWorkletNode":
+        if (nodeX < mouseX && mouseX < nodeX + parseInt(Nodes_size.AudioWorkletNode.x) &&
+          nodeY < mouseY && mouseY < nodeY + parseInt(Nodes_size.AudioWorkletNode.y)) {
+          audiograph.style.cursor = "pointer";
+          audiograph_node = Nodes_pos[i].node;
+        }
+        break;
     }
   }
 
@@ -4957,6 +4964,9 @@ function selStandMidi(id){
 
   if(true == synth.playing) synth.stopMIDI();
 
+  standMidi = id;
+  synth.setStandMidi(standMidi);
+
   resetOscillographState();
   resetAllBtns();
 
@@ -4974,8 +4984,8 @@ function selStandMidi(id){
       document.getElementById("XG").setAttribute("value",0);
       document.getElementById("XG").value = 0;
 
-      standMidi = "GM";
-      LWS_StartApplication();
+      ProgChange();
+      tblTimbreGM();
       Sequencer();
 
       inform_panel.style.color = "#A0A378";
@@ -4995,8 +5005,6 @@ function selStandMidi(id){
       document.getElementById("GM").value = 0;
       document.getElementById("XG").setAttribute("value",0);
       document.getElementById("XG").value = 0;
-
-      standMidi = "GS";
 
       let valGS = document.getElementById("GS").getAttribute("soundfonts");
       if(null !== valGS){
@@ -5029,8 +5037,6 @@ function selStandMidi(id){
       document.getElementById("GS").setAttribute("value",0);
       document.getElementById("GS").value = 0;
 
-      standMidi = "XG";
-
       let valXG = document.getElementById("XG").getAttribute("soundfonts");
       if(null !== valXG){
         let tblBody = document.querySelector("#soundEditorGSXG tbody");
@@ -5046,8 +5052,8 @@ function selStandMidi(id){
         let fileLocation = valXG[3];
         initializeLiteWebSynth(standMidi, fileNameSF, fileLocation);
       }
+      break;
   }
-  synth.setStandMidi(standMidi);
 }
 
 /**
