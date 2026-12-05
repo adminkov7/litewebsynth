@@ -1953,8 +1953,8 @@ function AudioWorkletGraphNode(name, GridNodes) {
 
 	// Arrow Stage 2 -> Stage 3
 	ctxGraph.beginPath();
-	ctxGraph.moveTo(s2X + s2W / 2, s2Y + s2H);
-	ctxGraph.lineTo(s2X + s2W / 2, s3Y + s3H / 2);
+	ctxGraph.moveTo(s2X + s2W / 2 + s2W / 3, s2Y + s2H);
+	ctxGraph.lineTo(s2X + s2W / 2 + s2W / 3, s3Y + s3H / 2);
 	ctxGraph.lineTo(s3X + s3W, s3Y + s3H / 2);
 	ctxGraph.lineTo(s3X + s3W + 5, s3Y + s3H / 2 - 3);
 	ctxGraph.moveTo(s3X + s3W, s3Y + s3H / 2);
