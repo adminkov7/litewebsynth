@@ -2388,7 +2388,7 @@ function WebAudioTinySynthCore(target) {
 		*/
 	  noteOff:(ch,n,t)=>{
 			if(this.arrTrkCh[ch]){
-        // ОСОБАЯ ЛОГИКА ДЛЯ УДАРНЫХ: Игнорируем мгновенное «сырое» выключение на 9 канале
+        // FOR PERCUSSION INSTRUMENTS: Ignore the instantaneous "raw" (unprocessed) cutoff on channel 9
         if(ch === 9) return;
 
         let speaker    = document.getElementById("speaker_"+this.arrTrkCh[ch]);
@@ -2473,13 +2473,38 @@ function WebAudioTinySynthCore(target) {
 			  return;
 			}
 			t=this._tsConv(t);
-			if(this.rhythm[ch]){
-				if("GM" == this.standMidi){
-					if(n>=35&&n<=81) this._noteGM(ch,n,v,t,this.drummap[n-35].p);
-				}else{
-					if(n>=35&&n<=81) this._noteGM(ch,n,v,this.actx.currentTime,this.drummap[n-35].p);
+			if (this.rhythm[ch]) {
+				if ("GM" == this.standMidi) {
+					if (n >= 35 && n <= 81) this._noteGM(ch, n, v, t, this.drummap[n - 35].p);
+				} else {
+					let curProg = this.pg[ch] || 0;
+					let dataNote = (typeof soundFont !== "undefined" && soundFont)
+						? soundFont.getKeyData(128, curProg, n)
+						: null;
+
+					// If the requested Drum Kit is not available in the SF2, try the Standard Kit (128:0).
+					if (null === dataNote && curProg !== 0 && typeof soundFont !== "undefined" && soundFont) {
+						dataNote = soundFont.getKeyData(128, 0, n);
+					}
+
+					if (null !== dataNote) {
+						let preset = dataNote.preset;
+						let vol = this.chvol[ch].gain.value * 0.75;
+						let exp = this.ex[ch];
+
+						startPresetNote(this.actx, preset, n, v, vol, exp, this.out).then(releaseFn => {
+							// Allow 2 seconds for the cymbals (Crash, Ride, Open Hi-Hat) to decay completely.
+							setTimeout(() => releaseFn(this.actx.currentTime), 2000);
+						}).catch(err => {
+							console.error("LiteWebSynthCore: SF2 drum playback error:", err);
+						});
+					} else {
+						if (n >= 35 && n <= 81) {
+							this._noteGM(ch, n, v, this.actx.currentTime, this.drummap[n - 35].p);
+						}
+					}
 				}
-			  return;
+				return;
 			}
 			if("GM" == this.standMidi){
 				this._noteGM(ch,n,v,t,this.program[this.pg[ch]].p);
@@ -2755,10 +2780,10 @@ function WebAudioTinySynthCore(target) {
 							if ((msg[6]&0xf0)==0x10 && msg.length==11) {
 							  const c=[9,0,1,2,3,4,5,6,7,8,10,11,12,13,14,15][msg[6]&0xf];
 							  if (msg[7]==0x15) {
-									this.rhythm[c]=msg[8];
-							  }else if (msg[7] >= 0x40 && msg[7] <= 0x4b) { // Scale Tuning
-									this.scaleTuning[c][msg[7]-0x40] = (msg[8]-0x40) / 100;
-							  }
+								  if (c === 9) {
+								    this.rhythm[9] = 1;
+								  }
+								}
 							}else if (msg[6]==0) {
 							  if (msg[7]==0 && msg.length==14) { // Master Tuning
 									this.masterTuningF = (msg[8]*0x1000 + msg[9]*0x100 + msg[10]*0x10 + msg[11] - 0x400) / 1000;

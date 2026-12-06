@@ -2502,76 +2502,104 @@ function drawTrackInfo(){
   arrTracksInfo.forEach(function(track, index){
     let bank_num;
 
-    if(0 == index)return;
+    if(0 == index) return;
 
-    document.getElementById("part1_" + index).setAttribute("numtrk",index);
+    document.getElementById("part1_" + index).setAttribute("numtrk", index);
 
-    let lblTrackName = document.getElementById("part1_" + index + "_trackName");
-    let lblChannel = document.getElementById("part1_" + index + "_ch");
+    let lblTrackName  = document.getElementById("part1_" + index + "_trackName");
+    let lblChannel    = document.getElementById("part1_" + index + "_ch");
     let lblInstrument = document.getElementById("part1_" + index + "_instr");
-    let lblBank = document.getElementById("part1_" + index + "_elemBank");
-    let lblPreset = document.getElementById("part1_" + index + "_elemPreset");
+    let lblBank       = document.getElementById("part1_" + index + "_elemBank");
+    let lblPreset     = document.getElementById("part1_" + index + "_elemPreset");
 
-    let trackName = "Track "+index;
+    let trackName = "Track " + index;
     lblTrackName.innerHTML = trackName;
 
-    track.forEach(function(item, idx){
-      //Track name.
-      if(3 == track[idx].subtype) {
-        track[idx].data.forEach(function(val, i){
+    let trackCh = null;
+    // Default is preset 0 (Standard Kit), even if there is no Program Change in the track.
+    let presetNum = 0;
+
+    track.forEach(function(item, idx) {
+      // Track name
+      if (3 == track[idx].subtype) {
+        track[idx].data.forEach(function(val, i) {
           track[idx].data[i] = String.fromCharCode(val);
         });
         trackName = track[idx].data.join("");
-        if("" !== trackName) lblTrackName.innerHTML = trackName;
+        if ("" !== trackName) lblTrackName.innerHTML = trackName;
       }
-      //Channel.
-      if(11 == track[idx].subtype || 12 == track[idx].subtype) {
-        let ch = track[idx].channel;
-        arrTrkCh[ch] = index;
-        lblChannel.innerHTML = "Channel:" + parseInt(ch+1);
+
+      // Channel
+      if (11 == track[idx].subtype || 12 == track[idx].subtype) {
+        trackCh = track[idx].channel;
+        arrTrkCh[trackCh] = index;
+        lblChannel.innerHTML = "Channel:" + parseInt(trackCh + 1);
       }
-      //Instrument (prog)
-      if(11 == track[idx].subtype && 32 == track[idx].param1){
+
+      // Bank Select LSB (CC 32)
+      if (11 == track[idx].subtype && 32 == track[idx].param1) {
         bank_num = track[idx].param2;
       }
-      if(11 == track[idx].subtype || 12 == track[idx].subtype){
-        if(9 == track[idx].channel){
+
+      // Program Change
+      if (12 == track[idx].subtype) {
+        presetNum = track[idx].param1;
+      }
+    });
+
+    // Fill in the bank, preset, and instrument name for the track.
+    if (9 == trackCh) {
+      if ("GM" == standMidi) {
+        lblBank.innerHTML = "";
+        lblPreset.innerHTML = "";
+        lblInstrument.innerHTML = "Standard Drum Kit";
+      } else {
+        let drumBank = 128;
+        let presetName = "";
+
+        if (soundFont && soundFont.banks && soundFont.banks[drumBank] && soundFont.banks[drumBank].presets) {
+          let filteredArray = soundFont.banks[drumBank].presets.filter(element => element !== null);
+          let idxPreset = filteredArray.findIndex(item => item.header.preset === presetNum);
+          if (-1 !== idxPreset) {
+            presetName = filteredArray[idxPreset].header.name;
+          } else {
+            // If the requested Drum Kit is not found, we substitute the Standard Kit (preset 0)
+            let stdIdx = filteredArray.findIndex(item => item.header.preset === 0);
+            if (-1 !== stdIdx) presetName = filteredArray[stdIdx].header.name;
+          }
+        }
+
+        if ("" !== presetName) {
+          lblBank.innerHTML = "bank:" + drumBank;
+          lblPreset.innerHTML = "preset:" + presetNum;
+          lblInstrument.innerHTML = presetName;
+        } else {
+          lblBank.innerHTML = "bank:---";
+          lblPreset.innerHTML = "preset:---";
           lblInstrument.innerHTML = "Standard Drum Kit";
         }
       }
-      if(12 == track[idx].subtype){
-        let numInstr = track[idx].param1;
-        if("GM" == standMidi){
-          if(9 == track[idx].channel){
-            lblInstrument.innerHTML = "Standard Drum Kit";
-          }else{
-            lblInstrument.innerHTML = synth.getProgNameGM(0, numInstr) + " (prog:" + numInstr + ")";
+    } else if (null !== trackCh) {
+      if ("GM" == standMidi) {
+        lblBank.innerHTML = "";
+        lblPreset.innerHTML = "";
+        lblInstrument.innerHTML = synth.getProgNameGM(0, presetNum) + " (prog:" + presetNum + ")";
+      } else {
+        let presetName = "";
+        if (soundFont) {
+          bank_num = (bank_num) ? bank_num : curBank;
+          let obj = soundFont.banks;
+          if (obj[bank_num] && obj[bank_num].presets) {
+            let filteredArray = obj[bank_num].presets.filter(element => element !== null);
+            let idxPreset = filteredArray.findIndex(item => item.header.preset === presetNum);
+            if (-1 !== idxPreset) presetName = filteredArray[idxPreset].header.name;
           }
-        }else{
-          if(9 == track[idx].channel){
-            lblBank.innerHTML = "";
-            lblPreset.innerHTML = "";
-          }else{
-            //Preset (num)
-            let presetNum  = track[idx].param1;
-            let presetName = "";
-            if(soundFont){
-              bank_num = (bank_num) ?(bank_num) :curBank;
-              let obj = soundFont.banks;
-              //by default curBank=0
-              let filteredArray = obj[bank_num].presets.filter(element => element !== null);
-              if(undefined !== filteredArray){
-                let idxPreset = filteredArray.findIndex(item => item.header.preset === presetNum);
-                if(-1 !== idxPreset) presetName = filteredArray[idxPreset].header.name;
-              }
-              lblBank.innerHTML = "bank:"+bank_num;
-              lblPreset.innerHTML = "preset:" + presetNum;
-              lblInstrument.innerHTML = presetName;
-            }
-          }
+          lblBank.innerHTML = "bank:" + bank_num;
+          lblPreset.innerHTML = "preset:" + presetNum;
+          lblInstrument.innerHTML = presetName;
         }
       }
-    });
+    }
   });
 
   synth.setTrkCh(arrTrkCh);
@@ -2689,10 +2717,10 @@ async function selTrack(id){
     }, 500);
   }else{
     num_bank = num_bank.split(":");
-    curBank  = parseInt(num_bank[1]);
+    curBank  = !isNaN(parseInt(num_bank[1])) ? parseInt(num_bank[1]) : (9 === curCh ? 128 : 0);
 
     num_pres = num_pres.split(":");
-    curProg  = parseInt(num_pres[1]);
+    curProg  = !isNaN(parseInt(num_pres[1])) ? parseInt(num_pres[1]) : 0;
   }
   prog.value = curProg;
 
