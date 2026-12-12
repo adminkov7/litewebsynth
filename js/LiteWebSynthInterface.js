@@ -3486,7 +3486,7 @@ function openTools(id){
 
       let div_cnvTools = document.createElement("div");
       div_cnvTools.id = "div_cnvTools";
-      div_cnvTools.setAttribute("style", "overflow-x:hidden;overflow-y:hidden;width:726px;");
+      div_cnvTools.setAttribute("style", "position:relative;overflow-x:hidden;overflow-y:hidden;width:726px;");
 
       let cnvScaleTools = document.createElement("canvas");
       cnvScaleTools.id = "cnvScaleTools";
@@ -3512,6 +3512,16 @@ function openTools(id){
       cnvTools.addEventListener("contextmenu", clearArrTool);
 
       div_cnvTools.appendChild(cnvTools);
+
+      let ptrTimeTools = document.createElement("div");
+      ptrTimeTools.id = "ptrTimeTools";
+      ptrTimeTools.setAttribute(
+        "style",
+        "position:absolute;top:0;left:0px;width:3px;height:152px;background:linear-gradient(to right, transparent 0px, red 1px, transparent 2px);cursor:ew-resize;z-index:5;"
+      );
+      ptrTimeTools.addEventListener("mousedown", ptrTimeToolsDragDrop);
+      div_cnvTools.appendChild(ptrTimeTools);
+
       divTools.appendChild(cnvScaleTools);
       divTools.appendChild(div_cnvTools);
 
@@ -4515,15 +4525,11 @@ function Sequencer(){
   drawTimeScale();
   drawNotesSong();
 
+  initViewportScroll();
+
   let div_rangeNotes_part2 = document.getElementById("div_rangeNotes_part2");
   subwin_part2.addEventListener("scroll", () => {
     div_rangeNotes_part2.scrollTop = subwin_part2.scrollTop;
-
-    let stave = document.getElementById("stave");
-    let div_cnvTools = document.getElementById("div_cnvTools");
-    if(div_cnvTools && "none" !== stave.style.display){
-      div_cnvTools.scrollLeft = subwin_part2.scrollLeft;
-    }
   });
 
   //Restore previous values

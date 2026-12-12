@@ -95,17 +95,17 @@ class LiteWebSynthProcessor extends AudioWorkletProcessor {
 					break;
 
 				case "PitchBend":
-			    if (data.ch >= 0 && data.ch < 16) {
-		        this.channelBend[data.ch] = data.cents || 0;
-		        const bendFactor = Math.pow(2, this.channelBend[data.ch] / 1200);
-		        for (let i = 0; i < this.voices.length; i++) {
-	            const v = this.voices[i];
-	            if (v.ch === data.ch) {
-                v.step = v.baseStep * bendFactor;
-	            }
-		        }
-			    }
-			    break;
+					if (data.ch >= 0 && data.ch < 16) {
+						this.channelBend[data.ch] = data.cents || 0;
+						const bendFactor = Math.pow(2, this.channelBend[data.ch] / 1200);
+						for (let i = 0; i < this.voices.length; i++) {
+							const v = this.voices[i];
+							if (v.ch === data.ch) {
+								v.step = v.baseStep * bendFactor;
+							}
+						}
+					}
+				  break;
 			}
 		};
 	}

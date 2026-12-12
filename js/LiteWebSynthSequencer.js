@@ -511,138 +511,179 @@ function initArrTools(){
 }
 
 /**
- * Renders the top timeline ruler with measure numbers, BPM tempo markers,
- * time signature flags, and vertical beat grid lines across the piano roll.
+ * Renders the visible viewport portion of the top timeline ruler with measure numbers,
+ * BPM tempo markers, time signature flags, and vertical beat grid lines.
  *
  * @since 1.0.0
  * @return {void}
  */
-function drawTimeScale(){
+function drawTimeScale() {
   var ppqn = synth.getPPQN();
   var maxTick = synth.getSongDurationTicks();
+  var subwin = document.getElementById("subwin_part2");
+  var scrollX = subwin ? subwin.scrollLeft : 0;
+  var viewW = cnvScale.width;
+
+  // Convert an absolute MIDI tick into a crisp viewport-relative canvas X coordinate
+  const tickToViewX = (t) => Math.round((t / 12) * scale) - scrollX;
+  const isVisible = (x) => x >= -150 && x <= viewW + 150;
+
   var measure = 0;
   var lengthBeat = 0;
 
   arrMeasures = [];
-
   arrTimeSignature = synth.getTimeSignature();
 
-  if(0 == arrTimeSignature.length) return;
+  if (0 == arrTimeSignature.length) return;
 
-  //Draw subMeasures. from arrTimeSignature
+  // Draw BPM tempo markers
   ctxScale.textAlign = "center";
   ctxScale.fillStyle = "red";
-  arrTimeSignature.forEach(function(item, idx) {
-    if(81 == item.subtype)ctxScale.fillText("o", (item.tick/12)*scale, 17);
+  arrTimeSignature.forEach(function(item) {
+    if (81 == item.subtype) {
+      let vx = tickToViewX(item.tick);
+      if (isVisible(vx)) ctxScale.fillText("o", vx, 17);
+    }
   });
 
   arrTimeSignatureNoBPM = arrTimeSignature.filter(function(item) {
-    if (81 == item.subtype) {
-      return false;
-    }
-    if (88 == item.subtype) {
-      return true;
-    }
+    return 88 == item.subtype;
   });
 
-  if(0 == arrTimeSignatureNoBPM){
+  if (0 == arrTimeSignatureNoBPM.length) {
     errMidi.push("no TimeSignature in beginning of track. Use the context menu in the timeScale to insert, for example: 4/4");
     document.getElementById("btn_errors").className = "btn_sequencer_blinking";
   }
 
+  // Draw measure numbers and build full arrMeasures metadata lookup
   arrTimeSignatureNoBPM.forEach(function(item, idx) {
     let lengthMeasure = 0;
     let countSubBeats = 0;
 
-    if(arrTimeSignatureNoBPM[idx+1]){
-      lengthMeasure = arrTimeSignatureNoBPM[idx+1].tick - item.tick;
-    }else{
+    if (arrTimeSignatureNoBPM[idx + 1]) {
+      lengthMeasure = arrTimeSignatureNoBPM[idx + 1].tick - item.tick;
+    } else {
       lengthMeasure = maxTick - item.tick;
-      let chunk = lengthMeasure%(ppqn*4);
-      lengthMeasure = lengthMeasure - chunk + ppqn*8;
+      let chunk = lengthMeasure % (ppqn * 4);
+      lengthMeasure = lengthMeasure - chunk + ppqn * 8;
     }
-    //Draw timeScale measures.
-    ctxScale.textAlign = "left";
-    ctxScale.fillStyle = "black";
-    ctxScale.font = "bold 12px system";
-    ctxScale.fillText(measure+1, Math.round(item.tick/12)*scale, 9);
+
+    let vxStart = tickToViewX(item.tick);
+    if (isVisible(vxStart)) {
+      ctxScale.textAlign = "left";
+      ctxScale.fillStyle = "black";
+      ctxScale.font = "bold 12px system";
+      ctxScale.fillText(measure + 1, vxStart, 9);
+
+      if (190 < ppqn || scale > 1) {
+        let txtBPM = synth.getCurrBPM(measure);
+        ctxScale.font = "normal 11px arial";
+        ctxScale.fillText(" bpm:" + txtBPM, vxStart + ctxScale.measureText(measure + 1).width, 8);
+      }
+    }
     item.measure = measure;
 
-    // build array measures.
-    let txt = item.timeSignature[0] +"/"+ Math.pow(2, item.timeSignature[1]);
-    arrMeasures.push({tick:item.tick, measure:measure ,duration: txt});
-
-    if(190 < ppqn || scale > 1){
-      let txtBPM = synth.getCurrBPM(measure);
-      ctxScale.font = "normal 11px arial";
-      ctxScale.fillText(" bpm:"+txtBPM, Math.round(item.tick/12)*scale + ctxScale.measureText(measure+1).width , 8);
-    }
+    // Populate full measure array for VexFlow and playhead navigation
+    let txt = item.timeSignature[0] + "/" + Math.pow(2, item.timeSignature[1]);
+    arrMeasures.push({ tick: item.tick, measure: measure, duration: txt });
 
     if (2 == item.timeSignature[1]) lengthBeat = ppqn;
-    if (3 == item.timeSignature[1]) lengthBeat = ppqn/2;
-    if (4 == item.timeSignature[1]) lengthBeat = ppqn/4;
-    if (5 == item.timeSignature[1]) lengthBeat = ppqn/8;
+    if (3 == item.timeSignature[1]) lengthBeat = ppqn / 2;
+    if (4 == item.timeSignature[1]) lengthBeat = ppqn / 4;
+    if (5 == item.timeSignature[1]) lengthBeat = ppqn / 8;
 
-    countSubBeats = Math.floor(lengthMeasure/lengthBeat);
-
-    let countSubMeasures = Math.floor(countSubBeats/item.timeSignature[0]);
+    countSubBeats = Math.floor(lengthMeasure / lengthBeat);
+    let countSubMeasures = Math.floor(countSubBeats / item.timeSignature[0]);
+    let ticksPerMeasure = lengthBeat * item.timeSignature[0];
     let offset = item.tick;
 
     drawTimeScaleBeats(offset, lengthMeasure, lengthBeat);
-    for(let i=1; i<countSubMeasures; i++){
-      offset = offset + lengthMeasure/countSubMeasures;
-      ctxScale.font = "bold 12px system";
-      ctxScale.beginPath();
-      ctxScale.moveTo(Math.round(offset/12)*scale, 15); //big measures
-      ctxScale.lineTo(Math.round(offset/12)*scale, 10); //big measures
-      ctxScale.stroke();
-      ctxScale.fillText(item.measure+1+i, Math.round(offset/12)*scale, 9);
 
-      arrMeasures.push({tick:offset, measure:measure+i});
+    for (let i = 1; i < countSubMeasures; i++) {
+      offset = item.tick + i * ticksPerMeasure;
+      let vx = tickToViewX(offset);
+
+      if (isVisible(vx)) {
+        ctxScale.textAlign = "left";
+        ctxScale.fillStyle = "black";
+        ctxScale.font = "bold 12px system";
+        ctxScale.strokeStyle = "black";
+        ctxScale.beginPath();
+        ctxScale.moveTo(vx + 0.5, 15);
+        ctxScale.lineTo(vx + 0.5, 10);
+        ctxScale.stroke();
+        ctxScale.fillText(item.measure + 1 + i, vx, 9);
+      }
+
+      arrMeasures.push({ tick: offset, measure: measure + i });
     }
     measure = measure + countSubMeasures;
   });
 
   synth.setScaleMeasures(arrMeasures);
 
-  //Draw flags for measures.
-  arrTimeSignatureNoBPM.forEach(function(item, idx) {
-    let txt = item.timeSignature[0] +"/"+ Math.pow(2, item.timeSignature[1]);
+  // Draw time signature flags (e.g., 4/4, 3/4)
+  arrTimeSignatureNoBPM.forEach(function(item) {
+    let vx = tickToViewX(item.tick);
+    if (!isVisible(vx)) return;
+
+    let txt = item.timeSignature[0] + "/" + Math.pow(2, item.timeSignature[1]);
     let txtWidth = ctxScale.measureText(txt).width;
 
+    ctxScale.strokeStyle = "black";
     ctxScale.beginPath();
-    ctxScale.moveTo(Math.round(item.tick/12)*scale, 15); //big measures
-    ctxScale.lineTo(Math.round(item.tick/12)*scale, 10); //big measures
+    ctxScale.moveTo(vx + 0.5, 15);
+    ctxScale.lineTo(vx + 0.5, 10);
     ctxScale.stroke();
 
     ctxScale.fillStyle = "white";
     ctxScale.beginPath();
-    ctxScale.moveTo((Math.round(item.tick/12)*scale)+2,10);
-    ctxScale.lineTo((Math.round(item.tick/12)*scale)+txtWidth+5,10);
-    ctxScale.lineTo((Math.round(item.tick/12)*scale)+txtWidth,19);
-    ctxScale.lineTo((Math.round(item.tick/12)*scale)+2,19);
-    ctxScale.lineTo((Math.round(item.tick/12)*scale)+2,10);
+    ctxScale.moveTo(vx + 2, 10);
+    ctxScale.lineTo(vx + txtWidth + 5, 10);
+    ctxScale.lineTo(vx + txtWidth, 19);
+    ctxScale.lineTo(vx + 2, 19);
+    ctxScale.lineTo(vx + 2, 10);
     ctxScale.fill();
 
     ctxScale.fillStyle = "black";
     ctxScale.font = "normal 11px arial";
-    ctxScale.fillText(txt, ((Math.round(item.tick/12)*scale))+2, 19);
+    ctxScale.fillText(txt, vx + 2, 19);
   });
-  //Draw timeScale beats.
-  function drawTimeScaleBeats(offset, lengthMeasure, lengthBeat){
-    ctxScale.lineWidth = 0.5;
-    ctxBody.lineWidth  = 0.5;
-    for(let i=0; i<lengthMeasure; i+= lengthBeat) {
-      ctxScale.fillStyle = "black";
+
+  /**
+   * Draws crisp vertical beat ticks and grid lines strictly within the visible tick range.
+   *
+   * @param {number} offset        Starting MIDI tick of the time signature section.
+   * @param {number} lengthMeasure Total tick length of the time signature section.
+   * @param {number} lengthBeat    Duration of a single beat in MIDI ticks.
+   * @return {void}
+   */
+  function drawTimeScaleBeats(offset, lengthMeasure, lengthBeat) {
+    ctxScale.lineWidth = 1;
+    ctxScale.strokeStyle = "black";
+    ctxBody.lineWidth  = 1;
+    ctxBody.strokeStyle = "#B5B5B5";
+
+    // Calculate visible tick bounds to skip off-screen beat iterations
+    let minVisibleTick = ((scrollX - 50) / scale) * 12;
+    let maxVisibleTick = ((scrollX + viewW + 50) / scale) * 12;
+
+    let startI = Math.max(0, Math.floor((minVisibleTick - offset) / lengthBeat) * lengthBeat);
+    let endI   = Math.min(lengthMeasure, maxVisibleTick - offset);
+
+    for (let i = startI; i < endI; i += lengthBeat) {
+      let vx = tickToViewX(offset + i);
+      if (vx < 0 || vx > viewW) continue;
+
+      // Offset by +0.5px to align 1px strokes cleanly on physical pixel boundaries
       ctxScale.beginPath();
-      ctxScale.moveTo(Math.round((offset+i)/12)*scale, 20); //little measures
-      ctxScale.lineTo(Math.round((offset+i)/12)*scale, 15); //little measures
+      ctxScale.moveTo(vx + 0.5, 20);
+      ctxScale.lineTo(vx + 0.5, 15);
       ctxScale.stroke();
 
-      ctxBody.fillStyle = "#C3C3C3";
       ctxBody.beginPath();
-      ctxBody.moveTo(Math.round((offset+i)/12)*scale, 0);
-      ctxBody.lineTo(Math.round((offset+i)/12)*scale, cnvBody.height);
+      ctxBody.moveTo(vx + 0.5, 0);
+      ctxBody.lineTo(vx + 0.5, cnvBody.height);
       ctxBody.stroke();
     }
   }
@@ -1342,112 +1383,143 @@ function cnvScaleClick(){
 }
 
 /**
- * Sizes the horizontal piano roll canvases and draws alternating horizontal pitch lanes
- * for natural and accidental notes.
+ * Re-renders the visible viewport portion of the piano roll grid, timeline ruler,
+ * and active controller automation canvas during horizontal scrolling or zooming.
+ *
+ * @since 2.0.1
+ * @return {void}
+ */
+function renderViewportCanvas() {
+  drawNotesStrip();
+  drawTimeScale();
+  if ("btn_tools" == pressBtn && btnTool) {
+    drawTools(btnTool);
+  }
+  if (typeof updatePtrTimeTools === "function") {
+    updatePtrTimeTools();
+  }
+}
+
+/**
+ * Attaches horizontal scroll and playhead observers to keep viewport canvases
+ * and `#ptrTimeTools` synchronized.
+ *
+ * @since 2.0.1
+ * @return {void}
+ */
+function initViewportScroll() {
+  const subwin = document.getElementById("subwin_part2");
+  if (subwin && !subwin.dataset.scrollBound) {
+    subwin.addEventListener("scroll", () => {
+      requestAnimationFrame(renderViewportCanvas);
+    });
+    subwin.dataset.scrollBound = "true";
+  }
+
+  const ptr = document.getElementById("ptrTime");
+  if (ptr && !ptr.dataset.obsBound) {
+    const observer = new MutationObserver(() => {
+      if ("btn_tools" == pressBtn && typeof updatePtrTimeTools === "function") {
+        updatePtrTimeTools();
+      }
+    });
+    observer.observe(ptr, { attributes: true, attributeFilter: ["style"] });
+    ptr.dataset.obsBound = "true";
+  }
+}
+
+/**
+ * Sizes the horizontal piano roll canvases to the visible viewport width and draws
+ * alternating horizontal pitch lanes for natural and accidental notes.
  *
  * @since 1.0.0
  * @return {void}
  */
-function drawNotesStrip(){
-  var ppqn  = synth.getPPQN();
+function drawNotesStrip() {
+  var ppqn = synth.getPPQN();
   var maxTick = synth.getSongDurationTicks();
+  var subwin = document.getElementById("subwin_part2");
+
+  // Full song width in pixels (used for the SVG overlay and native scroll range)
+  var totalWidth = Math.round((maxTick + ppqn) / 12) * scale;
+  // Visible viewport width (keeps canvas dimensions well within browser limits)
+  var viewWidth = subwin ? subwin.clientWidth : 1000;
+  if (viewWidth <= 0) viewWidth = 1000;
 
   cnvScale = document.getElementById("canvas_scale_part2");
-  cnvScale.width = (Math.round((maxTick+ppqn)/12))*scale; // length in ticks / 12 ticks per 1px
-  cnvScale.style.width = cnvScale.width + "px";
+  cnvScale.width = viewWidth;
+  cnvScale.style.width = viewWidth + "px";
+  cnvScale.style.left = "0px";
 
   ctxScale = cnvScale.getContext("2d");
   ctxScale.clearRect(0, 0, cnvScale.width, cnvScale.height);
-  cnvScale.addEventListener("contextmenu", (e) => {e.preventDefault()});
 
-  cnvBody.width = cnvScale.width;
-  cnvBody.style.width = cnvBody.width + "px";
+  // Bind contextmenu prevention once to avoid duplicate listeners on scroll
+  if (!cnvScale.dataset.ctxBound) {
+    cnvScale.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+    cnvScale.dataset.ctxBound = "true";
+  }
 
-  svgBody.setAttribute("width", cnvScale.width);
-  svgBody.style.width = cnvScale.width + "px";
+  cnvBody.width = viewWidth;
+  cnvBody.style.width = viewWidth + "px";
+  cnvBody.style.position = "sticky";
+  cnvBody.style.left = "0px";
+
+  // Keep SVG overlay at full composition width to maintain native container scrolling
+  svgBody.setAttribute("width", totalWidth);
+  svgBody.style.width = totalWidth + "px";
 
   ctxBody = cnvBody.getContext("2d");
   ctxBody.clearRect(0, 0, cnvBody.width, cnvBody.height);
 
   let y1 = 0;
-  arrRevers.forEach(function(element, index){
-    if(-1 == element.indexOf("#")){
+  arrRevers.forEach(function(element, index) {
+    if (-1 == element.indexOf("#")) {
       ctxBody.strokeStyle = "black";
       ctxBody.fillStyle   = "#F1F1F1";
 
-      if(-1 != element.indexOf("D") || -1 != element.indexOf("G") || -1 != element.indexOf("A")){
-        ctxBody.strokeRect(2, y1, cnvBody.width-5, 15);
-        ctxBody.fillRect(2, y1, cnvBody.width-5, 15);
+      if (-1 != element.indexOf("D") || -1 != element.indexOf("G") || -1 != element.indexOf("A")) {
+        ctxBody.strokeRect(0, y1, cnvBody.width, 15);
+        ctxBody.fillRect(0, y1, cnvBody.width, 15);
 
-        if(-1 != element.indexOf("D")){
-        	arrNotesTrack[index] = y1 + 5;
-      	}
-      	if(-1 != element.indexOf("G")){
-        	arrNotesTrack[index] = y1 + 5;
-      	}
-      	if(-1 != element.indexOf("A")){
-        	arrNotesTrack[index] = y1 + 5;
-      	}
+        if (-1 != element.indexOf("D")) arrNotesTrack[index] = y1 + 5;
+        if (-1 != element.indexOf("G")) arrNotesTrack[index] = y1 + 5;
+        if (-1 != element.indexOf("A")) arrNotesTrack[index] = y1 + 5;
 
         y1 = y1 + 20;
-      }else{
-        ctxBody.strokeRect(2, y1, cnvBody.width-5, 15);
-        ctxBody.fillRect(2, y1, cnvBody.width-5, 15);
+      } else {
+        ctxBody.strokeRect(0, y1, cnvBody.width, 15);
+        ctxBody.fillRect(0, y1, cnvBody.width, 15);
 
-        if(-1 != element.indexOf("C")){
-        	arrNotesTrack[index] = y1 + 5;
-      	}
-        if(-1 != element.indexOf("E")){
-        	arrNotesTrack[index] = y1;
-        }
-        if(-1 != element.indexOf("F")){
-        	arrNotesTrack[index] = y1 + 5;
-        }
-        if(-1 != element.indexOf("B")){
-        	arrNotesTrack[index] = y1;
-        }
+        if (-1 != element.indexOf("C")) arrNotesTrack[index] = y1 + 5;
+        if (-1 != element.indexOf("E")) arrNotesTrack[index] = y1;
+        if (-1 != element.indexOf("F")) arrNotesTrack[index] = y1 + 5;
+        if (-1 != element.indexOf("B")) arrNotesTrack[index] = y1;
 
         y1 = y1 + 15;
       }
     }
   });
-  // flats - sharps
+
+  // Render accidental (sharp/flat) pitch lanes
   y1 = 0;
-  arrRevers.forEach(function(element, index){
-    if(-1 == element.indexOf("#")){
+  arrRevers.forEach(function(element, index) {
+    if (-1 == element.indexOf("#")) {
       y1 = y1 + 15;
-    }else{
-      if(-1 != element.indexOf("F") || -1 != element.indexOf("C#") || -1 != element.indexOf("G#")){
-        y1 = y1;
-      }else{
+    } else {
+      if (-1 == element.indexOf("F") && -1 == element.indexOf("C#") && -1 == element.indexOf("G#")) {
         y1 = y1 - 5;
       }
       ctxBody.strokeStyle = "black";
       ctxBody.fillStyle   = "#E3E3E3";
 
-      ctxBody.strokeRect(2, y1, cnvBody.width-5, 8);
-      ctxBody.fillRect(2, y1, cnvBody.width-5, 8);
+      ctxBody.strokeRect(0, y1, cnvBody.width, 8);
+      ctxBody.fillRect(0, y1, cnvBody.width, 8);
 
-      if(-1 != element.indexOf("C")){
-      	arrNotesTrack[index] = y1;
-      }
-      if(-1 != element.indexOf("D")){
-      	arrNotesTrack[index] = y1;
-      }
-      if(-1 != element.indexOf("F")){
-      	arrNotesTrack[index] = y1;
-      }
-      if(-1 != element.indexOf("G")){
-      	arrNotesTrack[index] = y1;
-      }
-      if(-1 != element.indexOf("A")){
-      	arrNotesTrack[index] = y1;
-      }
-
+      arrNotesTrack[index] = y1;
       y1 = y1 + 5;
     }
   });
-  // testNotesStrip();
 }
 
 /**
@@ -2397,32 +2469,32 @@ function ptrTimeStaveUp(e){
  * @param {MouseEvent} e Playhead mousedown event object.
  * @return {void}
  */
-function ptrTimeDragDrope(e){
+function ptrTimeDragDrope(e) {
   ptrTime.style.cursor = "grab";
 
   var ptrTimeCoords  = getCoords(ptrTime);
-  var cnvScaleCoords = getCoords(cnvScale);
+  var svgBodyCoords  = getCoords(svgBody);
   var shiftX = e.clientX - ptrTimeCoords.left;
 
-  var cnvScaleMin = cnvScaleCoords.left + shiftX;
-  var cnvScaleMax = cnvScaleCoords.left + cnvScale.offsetWidth - shiftX;
+  var minX = svgBodyCoords.left + shiftX;
+  var maxX = svgBodyCoords.left + svgBody.offsetWidth - shiftX;
 
   function moveAt(e) {
-    var left = e.clientX - cnvScaleCoords.left - shiftX ;
-    if(e.clientX < cnvScaleMin) left = 0;
-    if(e.clientX > cnvScaleMax) left = cnvScale.offsetWidth - ptrTime.offsetWidth;
+    var left = e.clientX - svgBodyCoords.left - shiftX;
+    if (e.clientX < minX) left = 0;
+    if (e.clientX > maxX) left = svgBody.offsetWidth - ptrTime.offsetWidth;
     ptrTime.style.left = left + "px";
 
-    //Move the player slider
-    synth.locateMIDI(left*12);
+    // Move the player slider accounting for horizontal zoom scale
+    synth.locateMIDI((left * 12) / scale);
   }
-  document.onmousemove = function(e){
+  document.onmousemove = function(e) {
     moveAt(e);
-  }
-  document.onmouseup = function(e){
+  };
+  document.onmouseup = function(e) {
     document.onmousemove = null;
     ptrTime.style.cursor = "pointer";
-  }
+  };
 }
 
 /**
@@ -3763,34 +3835,35 @@ function durationNote(lengthNote){
 
 /**
  * Adjusts the horizontal zoom factor of the sequencer piano roll (0.25x to 4x)
- * and redraws the grid, timeline ruler, notes, and active controller tools.
+ * and redraws the viewport grid, timeline ruler, notes, and active controller tools.
  *
  * @since 1.0.0
  *
  * @param {string} id Zoom button DOM ID ('scale+', 'scale0', or 'scale-').
  * @return {void}
  */
-function btnScale(id){
+function btnScale(id) {
   let div_scale = document.getElementById(id);
 
-  if("scale+" == id){scale=scale*2;if(scale > 4) scale = 4;}
-  if("scale0" == id){scale=1;}
-  if("scale-" == id){scale=scale/2;if(scale < .25) scale = .25;}
+  if ("scale+" == id) { scale = scale * 2; if (scale > 4) scale = 4; }
+  if ("scale0" == id) { scale = 1; }
+  if ("scale-" == id) { scale = scale / 2; if (scale < .25) scale = .25; }
 
-  div_scale.style.background="white";
+  div_scale.style.background = "white";
   setTimeout(() => {
-    div_scale.style.background="#C3C3C3";
+    div_scale.style.background = "#C3C3C3";
   }, 250);
-  div_scale.style.background="white";
 
   synth.setScale(scale);
 
   ptrTime.style.left = "-2px";
+  document.getElementById("subwin_part2").scrollLeft = 0;
+  initViewportScroll();
 
   drawNotesStrip();
   drawTimeScale();
   drawNotesSong();
-  if("btn_tools" == pressBtn)drawTools(btnTool);
+  if ("btn_tools" == pressBtn) drawTools(btnTool);
 }
 
 /**
