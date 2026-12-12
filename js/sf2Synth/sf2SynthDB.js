@@ -27,8 +27,9 @@ var SoundFontsDB; // Global variable for the database
  * @returns {Promise<void>} Resolves when all 11 files are successfully cached in the DB.
  */
 async function lwsDownloadBenchmarksToIndexedDB() {
+  var inform_panel = document.getElementById("inform_panel");
+
   const baseUrl = 'https://adminkov.bcr.by/lws-benchmarks/';
-  const updatePanel = (text) => { if (LWS_UI && LWS_UI.informPanel) LWS_UI.informPanel.textContent = text; };
 
   const remainingBenchmarkFiles = [
     "balance.mid",
@@ -49,7 +50,7 @@ async function lwsDownloadBenchmarksToIndexedDB() {
       const tx = SoundFontsDB.transaction([LWS_DB.store_mid], 'readonly');
       const store = tx.objectStore(LWS_DB.store_mid);
 
-      // FIXED: Requesting index via identical centralized variable LWS_DB.idx_mid ('mid_idx')
+      // Requesting index via identical centralized variable LWS_DB.idx_mid ('mid_idx')
       const index = store.index(LWS_DB.idx_mid);
 
       const getReq = index.get('ws.mid');
@@ -62,7 +63,7 @@ async function lwsDownloadBenchmarksToIndexedDB() {
       return;
     }
 
-    updatePanel("Downloading the ws.mid calibration test");
+    inform_panel.innerHTML = "Downloading the ws.mid calibration test";
     console.log("[LWS-CLOUD] Downloading the ws.mid calibration test");
 
     const resWs = await fetch(`${baseUrl}ws.mid`);
@@ -88,7 +89,7 @@ async function lwsDownloadBenchmarksToIndexedDB() {
     });
 
     console.log("[LWS-CLOUD] The ws.mid file is saved in IndexedDB.");
-    updatePanel("Loading 10 test MIDI files");
+    inform_panel.innerHTML = "Loading 10 test MIDI files";
 
     for (const file of remainingBenchmarkFiles) {
       try {
@@ -118,12 +119,12 @@ async function lwsDownloadBenchmarksToIndexedDB() {
       }
     }
 
-    updatePanel("All benchmarks uploaded to IndexedDB");
+    inform_panel.innerHTML = "All benchmarks uploaded to IndexedDB";
     console.log("%c[LWS-CLOUD] Import of 11 files into mid_files is now complete.", "color: #00ff00; font-weight: bold;");
 
   } catch (err) {
     console.error("[LWS-CLOUD] Critical error downloading benchmarks:", err);
-    updatePanel("Failed to download tests from the cloud.");
+    inform_panel.innerHTML = "Failed to download tests from the cloud.";
   }
 }
 
@@ -411,7 +412,7 @@ function getLocalSoundFonts(fileName, standard) {
  * @return {Promise<{fileObjStruct: Uint8Array, fileObj: Blob}>} Parsed binary header view and full SoundFont Blob.
  */
 async function getRemoteSoundFonts(fileName, standard) {
-  const informPanel = document.getElementById("inform_panel");
+  const inform_panel = document.getElementById("inform_panel");
 
   let localResult = null;
   try {
@@ -472,7 +473,7 @@ async function getRemoteSoundFonts(fileName, standard) {
           attempts--;
           lastError = fetchError;
           if (attempts > 0) {
-            informPanel.innerHTML = `<span style="color: #e67e22;">Network failure. Trying again in 2 seconds... (${attempts})</span>`;
+            inform_panel.innerHTML = `<span style="color: #e67e22;">Network failure. Trying again in 2 seconds... (${attempts})</span>`;
             await new Promise(resolve => setTimeout(resolve, 2000));
           }
         }
@@ -493,7 +494,7 @@ async function getRemoteSoundFonts(fileName, standard) {
       updateSF2Progress("Received:", valPercent);
     }
 
-    informPanel.innerHTML = "Assembling a file from fragments...";
+    inform_panel.innerHTML = "Assembling a file from fragments...";
     if (typeof updateSF2Progress === 'function') updateSF2Progress("Assembling file", 0);
     await new Promise(resolve => setTimeout(resolve, 150));
 
@@ -506,7 +507,7 @@ async function getRemoteSoundFonts(fileName, standard) {
     await new Promise(resolve => setTimeout(resolve, 300));
 
     // --- ARCHITECTURAL MOVE: EXTRACT LIGHTWEIGHT STRUCTURE BEFORE SAVING TO DB ---
-    informPanel.innerHTML = "Optimizing file for parser...";
+    inform_panel.innerHTML = "Optimizing file for parser...";
     await new Promise(resolve => setTimeout(resolve, 150));
 
     const { lightBlob, smplGlobalOffset } = await prepareLightweightBlob(soundFontBlob);
@@ -515,7 +516,7 @@ async function getRemoteSoundFonts(fileName, standard) {
     const uint8View = new Uint8Array(allBuffer); // Valid binary headers extracted!
 
     // 2. FIXED: Saving to Monolithic Store LWS_DB.store_sf2 ('sf2_files')
-    informPanel.innerHTML = "Saving SoundFonts to SoundFontsDB";
+    inform_panel.innerHTML = "Saving SoundFonts to SoundFontsDB";
     if (typeof updateSF2Progress === 'function') updateSF2Progress("Saving to IndexedDB", 50);
     await new Promise(resolve => setTimeout(resolve, 150));
 
@@ -557,12 +558,12 @@ async function getRemoteSoundFonts(fileName, standard) {
     console.log(`File ${fileName} successfully saved to IndexedDB.`);
 
     // 3. PARSING STRUCTURE FOR IMMEDIATE LIVE LAUNCH
-    informPanel.innerHTML = "Reading SoundFont structure...";
+    inform_panel.innerHTML = "Reading SoundFont structure...";
     await new Promise(resolve => setTimeout(resolve, 150));
 
-    informPanel.innerHTML = "Done! Launching the synthesizer...";
+    inform_panel.innerHTML = "Done! Launching the synthesizer...";
     await new Promise(resolve => setTimeout(resolve, 500));
-    informPanel.innerHTML = "";
+    inform_panel.innerHTML = "";
 
     // Return the fresh structure object directly to initializeLiteWebSynth
     LWS_SF2.fileObjStruct = uint8View;
@@ -573,7 +574,7 @@ async function getRemoteSoundFonts(fileName, standard) {
 
   } catch (error) {
     console.error("Error in getRemoteSoundFonts:", error);
-    informPanel.innerHTML = `<span style="color:red;">Error: ${error.message}</span>`;
+    inform_panel.innerHTML = `<span style="color:red;">Error: ${error.message}</span>`;
     throw error;
   }
 }

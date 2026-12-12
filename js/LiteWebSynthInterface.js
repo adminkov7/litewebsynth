@@ -35,17 +35,6 @@ var LWS_DB = {
 };
 
 /**
- * UI element cache object.
- *
- * @since 1.0.0
- * @type {Object}
- * @property {HTMLElement|null} informPanel Reference to the status information panel.
- */
-var LWS_UI = {
-  informPanel: null,
-};
-
-/**
  * Active SoundFont (SF2) file state container.
  *
  * @since 1.0.0

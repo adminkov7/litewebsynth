@@ -42,6 +42,13 @@ class LiteWebSynthProcessor extends AudioWorkletProcessor {
 		super();
 
 		/**
+		 * Shift in cents for channels 0..15
+		 *
+		 * @type {Float32Array}
+		 */
+		this.channelBend = new Float32Array(16);
+
+		/**
 		 * Cached Int16Array PCM sample buffers keyed by unique sample identifier.
 		 *
 		 * @type {Map<string, Int16Array>}
@@ -84,7 +91,21 @@ class LiteWebSynthProcessor extends AudioWorkletProcessor {
 
 				case "AllSoundOff":
 					this.voices.length = 0;
+					this.channelBend.fill(0);
 					break;
+
+				case "PitchBend":
+			    if (data.ch >= 0 && data.ch < 16) {
+		        this.channelBend[data.ch] = data.cents || 0;
+		        const bendFactor = Math.pow(2, this.channelBend[data.ch] / 1200);
+		        for (let i = 0; i < this.voices.length; i++) {
+	            const v = this.voices[i];
+	            if (v.ch === data.ch) {
+                v.step = v.baseStep * bendFactor;
+	            }
+		        }
+			    }
+			    break;
 			}
 		};
 	}
@@ -127,7 +148,6 @@ class LiteWebSynthProcessor extends AudioWorkletProcessor {
 		const playbackRate = Math.pow(2, cents / 1200);
 
 		const sRate = opt.sampleRate !== undefined ? opt.sampleRate : 44100;
-		const step = (playbackRate * sRate) / sampleRate;
 
 		const sModes = opt.sampleModes !== undefined ? opt.sampleModes : 0;
 		const sLoop = opt.startLoop !== undefined ? opt.startLoop : 0;
@@ -168,7 +188,14 @@ class LiteWebSynthProcessor extends AudioWorkletProcessor {
 			this.voices.shift();
 		}
 
+		const ch = opt.ch !== undefined ? opt.ch : 0;
+		const baseStep = (playbackRate * sRate) / sampleRate;
+		const bendFactor = Math.pow(2, (this.channelBend[ch] || 0) / 1200);
+		const step = baseStep * bendFactor;
+
 		this.voices.push({
+			ch: ch,
+			baseStep: baseStep,
 			voiceId: opt.voiceId,
 			pcm: pcm,
 			pos: 0,

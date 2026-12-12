@@ -34,6 +34,14 @@ var volNode;
 var panNode;
 
 /**
+ * Active fallback AudioBufferSourceNode entries for real-time Pitch Bend updates.
+ *
+ * @since 2.0.0
+ * @type {Array<{ch: number, source: AudioBufferSourceNode}>}
+ */
+var fallbackSources = [];
+
+/**
  * Configures pitch, looping, panning, and volume envelope on an audio source node and starts playback.
  *
  * @since 1.0.0
@@ -81,6 +89,20 @@ function applyOptions(ctx, source, out, options) {
   var baseDetune = 100 * rootKey + pitCorr - fTune;
   var cents = options.midi * 100 - baseDetune;
   source.playbackRate.value = Math.pow(2, cents / 1200);
+
+  var ch = options.ch !== undefined ? options.ch : 0;
+  if (source.detune) {
+    source.detune.value = (typeof synth !== "undefined" && synth.bend && synth.bend[ch] !== undefined)
+      ? synth.bend[ch]
+      : 0;
+  }
+
+  var fbEntry = { ch: ch, source: source };
+  fallbackSources.push(fbEntry);
+  source.onended = function() {
+    var idx = fallbackSources.indexOf(fbEntry);
+    if (idx !== -1) fallbackSources.splice(idx, 1);
+  };
 
   // Setting up sample loops
   var sModes = options.sampleModes !== undefined ? options.sampleModes : 0;
@@ -290,7 +312,7 @@ let lwsWorkletVoiceSeq = 0;
  * @param {number}       time   Optional scheduled start time in seconds. Defaults to `ctx.currentTime`.
  * @return {Promise<Function>} Promise resolving to a release callback `(end)` for stopping the note.
  */
-const startPresetNote = async (ctx, preset, midi, vel, vol, exp, out, time = ctx.currentTime) => {
+const startPresetNote = async (ctx, preset, midi, vel, vol, exp, out, time = ctx.currentTime, ch = 0) => {
   const zones = getActiveZones(preset, midi);
 
   // 1. Lazy loading of a PCM Int16Array from a Blob
@@ -330,6 +352,7 @@ const startPresetNote = async (ctx, preset, midi, vel, vol, exp, out, time = ctx
           ...hdr,
           ...zone.mergedGenerators,
           voiceId: voiceId,
+          ch: ch,
           sampleKey: sampleKey,
           midi: midi,
           vel: vel,
@@ -353,6 +376,7 @@ const startPresetNote = async (ctx, preset, midi, vel, vol, exp, out, time = ctx
       vol,
       exp,
       time,
+      ch,
     })
   );
 

@@ -2345,15 +2345,28 @@ function WebAudioTinySynthCore(target) {
 		* @param {number} [t] Input timestamp.
 		* @return {number} Normalized AudioContext time in seconds.
 		*/
-	  _tsConv:(t)=>{
-			if(t==undefined || t<=0){
-			  t=0;
-			  if(this.actx)t=this.actx.currentTime;
-			}else{
-			  if(this.tsmode)t=t*.001-this.tsdiff;
-			}
-			return t;
-	  },
+	  _tsConv: (t) => {
+	    if (t == undefined || t <= 0) {
+        t = 0;
+        if (this.actx) t = this.actx.currentTime;
+	    } else {
+        if (this.tsmode) {
+          if (this.actx) {
+            const currentDiff = performance.now() * 0.001 - this.actx.currentTime;
+            // If the accumulated drift has exceeded 50 ms, we re-synchronize the reference offset.
+            if (Math.abs(currentDiff - this.tsdiff) > 0.05) {
+              this.tsdiff = currentDiff;
+            }
+          }
+          t = t * 0.001 - this.tsdiff;
+          // Protection against scheduling in the past following resynchronization
+          if (this.actx && t < this.actx.currentTime) {
+            t = this.actx.currentTime;
+          }
+        }
+	    }
+	    return t;
+		},
 		/**
 		* Applies a 14-bit MIDI pitch bend message (0–16383, center 8192) to all active
 		* oscillators on a channel.
@@ -2363,20 +2376,40 @@ function WebAudioTinySynthCore(target) {
 		* @param {number} [t] Scheduled timestamp.
 		* @return {void}
 		*/
-	  setBend:(ch,v,t)=>{
-			t=this._tsConv(t);
-			const br=this.brange[ch]*100/127;
-			this.bend[ch]=(v-8192)*br/8192;
-			for(let i=this.notetab.length-1;i>=0;--i){
-			  const nt=this.notetab[i];
-			  if(nt.ch==ch){
-					for(let k=nt.o.length-1;k>=0;--k){
-					if(nt.o[k].frequency)
-					  if (nt.o[k].detune) nt.o[k].detune.setValueAtTime(this.bend[ch],t);
-					}
-			  }
-			}
-	  },
+	  setBend: (ch, v, t) => {
+	    t = this._tsConv(t);
+	    const br = this.brange[ch] * 100 / 127;
+	    this.bend[ch] = (v - 8192) * br / 8192;
+
+	    if ("GM" === this.standMidi) {
+        for (let i = this.notetab.length - 1; i >= 0; --i) {
+          const nt = this.notetab[i];
+          if (nt.ch == ch) {
+            for (let k = nt.o.length - 1; k >= 0; --k) {
+              if (nt.o[k].frequency && nt.o[k].detune) {
+                nt.o[k].detune.setValueAtTime(this.bend[ch], t);
+              }
+            }
+          }
+        }
+	    } else {
+        if (this.sf2WorkletNode) {
+          this.sf2WorkletNode.port.postMessage({
+            cmd: "PitchBend",
+            ch: ch,
+            cents: this.bend[ch]
+          });
+        }
+        if (typeof fallbackSources !== "undefined" && Array.isArray(fallbackSources)) {
+          for (let i = 0; i < fallbackSources.length; i++) {
+            const item = fallbackSources[i];
+            if (item.ch === ch && item.source && item.source.detune) {
+              item.source.detune.setValueAtTime(this.bend[ch], t);
+            }
+          }
+        }
+    	}
+		},
 		/**
 		* Triggers a note-off event on the specified MIDI channel, honoring sustain pedal state
 		* in GM mode or invoking the active SoundFont sample release callback in GS/XG mode.
@@ -2492,7 +2525,7 @@ function WebAudioTinySynthCore(target) {
 						let vol = this.chvol[ch].gain.value * 0.75;
 						let exp = this.ex[ch];
 
-						startPresetNote(this.actx, preset, n, v, vol, exp, this.out).then(releaseFn => {
+						startPresetNote(this.actx, preset, n, v, vol, exp, this.out, this.actx.currentTime, ch).then(releaseFn => {
 							// Allow 2 seconds for the cymbals (Crash, Ride, Open Hi-Hat) to decay completely.
 							setTimeout(() => releaseFn(this.actx.currentTime), 2000);
 						}).catch(err => {
@@ -2553,7 +2586,7 @@ function WebAudioTinySynthCore(target) {
 					};
 
 					// Initiate asynchronous Blob reading and trigger a note
-					startPresetNote(this.actx, preset, n, vel, vol, exp, this.out).then(releaseFn => {
+					startPresetNote(this.actx, preset, n, vel, vol, exp, this.out, this.actx.currentTime, ch).then(releaseFn => {
 
 						// 1. INTERCEPTING OVERTAKING EVENTS: If a 'noteOff' message arrives while data is being read from the disk
 						if (noteState.isCancelled) {
@@ -2689,8 +2722,10 @@ function WebAudioTinySynthCore(target) {
 
 			if(cmd>=0x100)
 			  return;
-			if(this.audioContext.state=="suspended"){
-			  this.audioContext.resume();
+			if (this.audioContext.state === "suspended") {
+			    this.audioContext.resume().then(() => {
+			        this.tsdiff = performance.now() * 0.001 - this.actx.currentTime;
+			    });
 			}
 			switch(cmd){
 				case 0xb0:  /* ctl change */
@@ -2738,7 +2773,7 @@ function WebAudioTinySynthCore(target) {
 						}
 					break;
 				case 0xc0: this.setProgram(ch,msg[1]); break;
-				case 0xe0: if("GM" == this.standMidi) this.setBend(ch,(msg[1]+(msg[2]<<7)),t); break;
+				case 0xe0: this.setBend(ch,(msg[1]+(msg[2]<<7)),t); break;
 				case 0x20: this.numBank = msg[1]; break;
 				case 0x90:
 					if(ch == this.channelSel && "" !== this.channelSel) {
@@ -2897,6 +2932,13 @@ function WebAudioTinySynthCore(target) {
 			if(!dest)
 			  this.dest=actx.destination;
 			this.tsdiff=performance.now()*.001-this.actx.currentTime;
+
+			this.actx.onstatechange = () => {
+			  if (this.actx.state === "running") {
+			    this.tsdiff = performance.now() * 0.001 - this.actx.currentTime;
+			  }
+			};
+
 			if(this.debug)
 			  console.log("TSDiff:"+this.tsdiff);
 			this.out=this.actx.createGain();

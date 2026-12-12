@@ -2,7 +2,7 @@
 Contributors: adminkov
 Tags: midi, synthesizer, audio to midi, music notation, soundfont
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
 Stable tag: 2.0.0
 License: GPLv2
@@ -29,9 +29,10 @@ Browser-based GM/GS/XG synthesizer, multi-track MIDI sequencer, sheet music view
 
 = Architecture & Engineering Highlights =
 
-* **Zero-Server-Load Execution:** All DSP synthesis, FFT visualizations, and neural network inference run 100% in the visitor's browser—ensuring your WordPress hosting resources remain untouched even under high traffic.
-* **Privacy-First Client-Side ML:** Bundled local TensorFlow.js execution eliminates third-party cloud latency, subscription fees, and user data privacy concerns.
-* **Clean PHP 8+ Backend (`lite_web_synth`):** Lightweight, modular WordPress integration (`[LiteWebSynth]` shortcode) built without bloated external server dependencies.
+* **Three-Thread Audio Engine:** Splits UI rendering (Main Thread), MIDI parsing and sample loading (Web Worker), and real-time DSP synthesis (AudioWorklet) to guarantee glitch-free playback without freezing the browser interface.
+* **Zero Hosting Overhead:** Runs audio synthesis, visualizers, and neural networks strictly inside the visitor's browser, leaving your server CPU and RAM completely untouched.
+* **Private Browser-Side ML:** Executes bundled TensorFlow models locally with zero cloud latency, no API fees, and complete user privacy.
+* **Modern PHP 8+ Integration:** Connects cleanly via the `[LiteWebSynth]` shortcode using lightweight, dependency-free backend code.
 
 **Support & Contact:** [Support Portal](https://adminkov.bcr.by/support/) | Developer Email: `klenitskiy.oleg@mail.ru`
 
@@ -72,7 +73,7 @@ This plugin integrates with third-party services and local libraries for audio p
 
 = 1.1.0 =
 
-* Added conversion of MIDI to audio formats (MP4, WAV, WMA, M4A, AAC, FLAC).
+* Added conversion of MIDI to audio formats (MP3, WAV, WMA, M4A, AAC, FLAC).
 
 = 1.1.1 =
 
@@ -88,11 +89,26 @@ This plugin integrates with third-party services and local libraries for audio p
 
 == Frequently Asked Questions ==
 
-= Are my MP3/WAV files uploaded to a server? =
-No. All transcription runs 100% locally in your browser using TensorFlow.js and Spotify's Basic Pitch model.
+= Are my audio files uploaded to an external server? =
 
-= Can I connect a physical MIDI keyboard? =
-Yes, connect your USB MIDI device before refreshing the page and select it above the oscilloscope.
+No. Audio-to-MIDI conversion runs offline inside your browser using local TensorFlow and Basic Pitch models.
 
-= How do I export MIDI to MP3 or WAV? =
-Enter a free or paid API key from `api2convert.com` in the Sequencer settings, then click Export.
+= Can I use a hardware MIDI controller? =
+
+Yes. Plug in your USB MIDI keyboard, reload the page, and pick the device from the selector above the oscilloscope.
+
+= How do I render MIDI tracks to MP3 or WAV? =
+
+Open the Sequencer settings, paste your API key from api2convert.com, and press the Export button.
+
+= Is LiteWebSynth compatible with my theme or page builder? =
+
+Yes. Place the `[LiteWebSynth]` shortcode inside Gutenberg, Elementor, Classic Editor, or any widget area without style conflicts.
+
+= Where can I find SoundFont (.sf2) banks? =
+
+You can load any standard GM, GS, or XG `.sf2` file from your computer, or grab pre-configured sound banks via the User Manual link above.
+
+= What are the system requirements? =
+
+LiteWebSynth is built for desktop and laptop browsers (Chrome, Edge, Firefox, Safari) with full Web Audio API support. Mobile devices and small touchscreens are not supported due to the workspace layout and real-time DSP synthesis load.

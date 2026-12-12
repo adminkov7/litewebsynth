@@ -1263,6 +1263,8 @@ async function save_EditorSF2() {
  * @return {Promise<void>} Resolves after the binary SoundFont is rebuilt and saved to IndexedDB.
  */
 async function delPreset_EditorSF2(bankNum, presetNum) {
+  const informPanelEditor = document.getElementById("informPanelEditor");
+
     //Удаляем строку из интерфейса
     parentDiv = document.getElementById("sf2preset_"+presetNum);
     parentDiv.remove();
@@ -1460,10 +1462,8 @@ async function delPreset_EditorSF2(bankNum, presetNum) {
         const exportButton = document.getElementById('btn_export_sf2_file');
         if (exportButton) exportButton.disabled = false;
 
-        if (typeof inform_panel === 'function') {
-            inform_panel(`Successfully. Preset №${targetPreset} removed from the Bank №${targetBank}.`);
-        }
-        console.log(`%c[LWS-SUCCESS] Preset №${targetPreset} (Банк ${targetBank}) successfully deleted. File reduced by ${totalDiff} bytes.`, "color: #00ff00; font-weight: bold;");
+        informPanelEditor.innerHTML = `Successfully. Preset №${targetPreset} removed from the Bank №${targetBank}.`;
+        console.log(`%c[LWS-SUCCESS] Preset №${targetPreset} (Bank ${targetBank}) successfully deleted. File reduced by ${totalDiff} bytes.`, "color: #00ff00; font-weight: bold;");
 
     } catch (error) {
         console.error("%c[LWS-ERROR] Preset deletion operation failed:", "color: red; font-weight: bold;", error);
@@ -1684,9 +1684,7 @@ async function delBank_EditorSF2(id_bank) {
         const exportButton = document.getElementById('btn_export_sf2_file');
         if (exportButton) exportButton.disabled = false;
 
-        if (typeof inform_panel === 'function') {
-            inform_panel(`Successfully Babk №${id_bank} Completely removed physically. Presets cut: ${deletedPresetsCount}`);
-        }
+        informPanelEditor.innerHTML = `Successfully Babk №${id_bank} Completely removed physically. Presets cut: ${deletedPresetsCount}`;
         console.log(`%c[LWS-SUCCESS] Clean binary build complete. Presets trimmed: ${deletedPresetsCount}. Bank №${id_bank} destroyed.`, "color: #00ff00; font-weight: bold;");
 
     } catch (error) {
