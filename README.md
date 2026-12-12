@@ -31,9 +31,10 @@
 
 ## Architecture & Engineering Highlights
 
-* **Zero-Server-Load Execution:** All DSP synthesis, FFT visualizations, and neural network inference run 100% in the visitor's browser—ensuring your WordPress hosting resources remain untouched even under high traffic.
-* **Privacy-First Client-Side ML:** Bundled local TensorFlow.js execution eliminates third-party cloud latency, subscription fees, and user data privacy concerns.
-* **Clean PHP 8+ Backend (`lite_web_synth`):** Lightweight, modular WordPress integration (`[LiteWebSynth]` shortcode) built without bloated external server dependencies.
+* **Multi-Threaded Synthesis Pipeline:** Separates UI controls (Main Thread), binary SMF parsing and sample storage (Web Worker), and real-time DSP rendering (AudioWorklet) to eliminate audio dropouts.
+* **Zero Server-Side Audio Load:** Executes synthesis, FFT scopes, and neural inference locally in the client browser without consuming hosting CPU or RAM.
+* **On-Device TensorFlow.js Models:** Processes audio transcription offline with zero API costs, zero network delay, and full user privacy.
+* **Dependency-Free PHP 8+ Core (`lite_web_synth`):** Integrates into any page or post via the `[LiteWebSynth]` shortcode using clean, modular WordPress hooks.
 
 ---
 
