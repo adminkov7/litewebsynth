@@ -108,6 +108,8 @@ var conv_decay_change_event    = false;
 
 var cnv_vert_kbd_mousedown  = false;
 var cnv_vert_kbd_mouseup    = false;
+var cnv_vert_kbd_mousemove  = false;
+var cnv_vert_kbd_is_pressed = false;
 
 var prog_change_event       = false;
 var oct_change_event        = false;
@@ -194,6 +196,45 @@ function InitApp(){
 
   kbd.addEventListener("change", KeyIn);
 
+  // Sync vertical keyboard canvas highlights with the main horizontal keyboard (kbd)
+  const activeVertNotes = new Set();
+  const origSetNote = kbd.setNote.bind(kbd);
+
+  /**
+   * Intercepts horizontal keyboard note state updates to mirror active keys
+   * onto the vertical piano roll keyboard canvas.
+   *
+   * @since 2.0.1
+   *
+   * @param {number} on   Key state flag (1 for pressed, 0 for released).
+   * @param {number} note MIDI note number (21–108).
+   * @return {void}
+   */
+  kbd.setNote = function(on, note) {
+    origSetNote(on, note);
+
+    if (on) {
+      activeVertNotes.add(note);
+    } else {
+      activeVertNotes.delete(note);
+    }
+
+    if (typeof drawVertKbd === "function") drawVertKbd();
+    if (!ctxRange || typeof arrNotesTrack === "undefined" || arrNotesTrack.length === 0) return;
+
+    const lastIdx = arrNotesTrack.length - 1;
+    ctxRange.strokeStyle = "black";
+    ctxRange.fillStyle   = "#C3C3C3";
+
+    activeVertNotes.forEach(function(n) {
+      let posY = arrNotesTrack[lastIdx - (n - 21)];
+      if (posY !== undefined) {
+        ctxRange.strokeRect(2, posY, 40, 10);
+        ctxRange.fillRect(2, posY, 40, 10);
+      }
+    });
+  };
+
   var inform_panel = document.getElementById("inform_panel");
   var audiograph   = document.getElementById("audiograph");
   var prog_num     = document.getElementById("prog_num");
@@ -226,89 +267,148 @@ function InitApp(){
   curCh        = 0;
 
   synth.ready().then(()=>{
-    if (false == cnv_vert_kbd_mousedown) {
-      cnv_vert_kbd.addEventListener("mousedown",function(e) {
-        let cnvRangeNotesCoords = getCoords(cnv_vert_kbd);
 
-        let posX = parseInt(e.clientX - cnvRangeNotesCoords.left);
-        let posY = parseInt(e.clientY - cnvRangeNotesCoords.top);
-        let curPosY;
+    /**
+     * Triggers noteOn, highlights the key, and updates timbre parameters based on
+     * vertical keyboard mouse coordinates.
+     *
+     * @since 2.0.1
+     *
+     * @param {MouseEvent} e Mouse event from the vertical keyboard canvas.
+     * @return {void}
+     */
+    function triggerVertKbdNote(e) {
+      let cnvRangeNotesCoords = getCoords(cnv_vert_kbd);
+      let posY = parseInt(e.clientY - cnvRangeNotesCoords.top);
+      let curPosY;
 
-        for(let i=0; i < arrNotesTrack.length; i++){
-          if( arrNotesTrack[i] < posY && posY < arrNotesTrack[i+1]){
-            posY = arrNotesTrack[i];
-            curPosY = arrNotesTrack.length - i;
-            break;
-          }
+      for (let i = 0; i < arrNotesTrack.length; i++) {
+        if (arrNotesTrack[i] <= posY && posY < arrNotesTrack[i + 1]) {
+          posY = arrNotesTrack[i];
+          curPosY = arrNotesTrack.length - i;
+          break;
         }
-        if(undefined == curPosY) return;
+      }
+      if (undefined == curPosY) return;
 
-        curNote = curPosY + 20;
+      let newNote = curPosY + 20;
 
-        ctxRange.strokeStyle = "black";
-        ctxRange.fillStyle   = "#C3C3C3";
-        ctxRange.strokeRect(2, posY, 40, 10);
-        ctxRange.fillRect(2, posY, 40, 10);
+      // Ignore redundant move events while the pointer remains on the same key
+      if (cnv_vert_kbd_is_pressed && newNote === curNote) {
+        return;
+      }
 
-        let keyNum = synth.arrNotes[curNote-21];
-        document.getElementById("shotBtn").innerHTML= (keyNum) ? keyNum :"--";
+      // Send noteOff for the previous key when sliding across keys
+      if (cnv_vert_kbd_is_pressed && curNote !== undefined) {
+        synth.send([0x80 + curCh, curNote, 0]);
+        kbd.setNote(0, curNote);
+        drawVertKbd();
+      }
 
-        if(9 == curCh){
-          prog.value = curNote;
-          ProgChange();
-          let prog_num = curNote;
-          document.getElementById("prog_num").value = prog_num;
-          let prog_name = synth.getProgNameGM(1,curNote-35);
-          document.getElementById("prog_name").innerHTML = prog_name;
+      curNote = newNote;
 
-          document.getElementById("head_soundeditorGM").innerHTML = "Timbre Editor of program[" + prog_num + "] " + prog_name;
+      ctxRange.strokeStyle = "black";
+      ctxRange.fillStyle   = "#C3C3C3";
+      ctxRange.strokeRect(2, posY, 40, 10);
+      ctxRange.fillRect(2, posY, 40, 10);
 
-          var w=synth.drummap[curNote-35];
-          if(undefined == w){
-            document.getElementById("prog1").style.visibility = "hidden";
-            document.getElementById("prog2").style.visibility = "hidden";
-            document.getElementById("prog3").style.visibility = "hidden";
-            document.getElementById("prog4").style.visibility = "hidden";
-            document.getElementById("oscs").style.visibility = "hidden";
-            document.getElementById("head_soundeditorGM").innerHTML = "Timbre Editor";
+      let keyNum = synth.arrNotes[curNote - 21];
+      document.getElementById("shotBtn").innerHTML = (keyNum) ? keyNum : "--";
+
+      if (9 == curCh) {
+        prog.value = curNote;
+        ProgChange();
+        let prog_num = curNote;
+        document.getElementById("prog_num").value = prog_num;
+        let prog_name = synth.getProgNameGM(1, curNote - 35);
+        document.getElementById("prog_name").innerHTML = prog_name;
+
+        document.getElementById("head_soundeditorGM").innerHTML = "Timbre Editor of program[" + prog_num + "] " + prog_name;
+
+        var w = synth.drummap[curNote - 35];
+        if (undefined == w) {
+          document.getElementById("prog1").style.visibility = "hidden";
+          document.getElementById("prog2").style.visibility = "hidden";
+          document.getElementById("prog3").style.visibility = "hidden";
+          document.getElementById("prog4").style.visibility = "hidden";
+          document.getElementById("oscs").style.visibility = "hidden";
+          document.getElementById("head_soundeditorGM").innerHTML = "Timbre Editor";
+          return;
+        }
+        document.getElementById("oscs").style.visibility = "visible";
+
+        ViewParam(w);
+        EnableRow();
+        audioNodesDiagram();
+      } else {
+        if ("GM" == standMidi) {
+          audioNodesDiagram();
+        } else {
+          let dataNote = soundFont.getKeyData(curBank, curProg, curNote);
+          if (null == dataNote) {
+            document.getElementById("inform_panel").style.color = "red";
+            document.getElementById("inform_panel").innerHTML = "Out of keyRange";
             return;
           }
-          document.getElementById("oscs").style.visibility = "visible";
+          let activeZones = getActiveZones(dataNote.preset, curNote);
+          synth.setProgNoteSF(curBank, curProg, curNote, activeZones);
 
-          ViewParam(w);
-          EnableRow();
+          tblTimbreSF(dataNote);
           audioNodesDiagram();
-        }else{
-          if("GM" == standMidi){
-            audioNodesDiagram();
-          }else{
-            let dataNote = soundFont.getKeyData(curBank, curProg, curNote);
-            if(null == dataNote){
-              document.getElementById("inform_panel").style.color = "red";
-              document.getElementById("inform_panel").innerHTML = "Out of keyRange";
-              return;
-            }
-            let activeZones = getActiveZones(dataNote.preset, curNote);
-            synth.setProgNoteSF(curBank, curProg, curNote, activeZones);
-
-            tblTimbreSF(dataNote);
-            audioNodesDiagram();
-          }
         }
-        //noteOn...
-        synth.send([0x90+curCh,curNote,100]);
-        kbd.setNote(1, curNote);
+      }
+
+      // Send noteOn and sync both keyboards
+      synth.send([0x90 + curCh, curNote, 100]);
+      kbd.setNote(1, curNote);
+    }
+
+    /**
+     * Stops sound playback and clears the highlight when the mouse button is released
+     * or the pointer leaves the vertical keyboard canvas.
+     *
+     * @since 2.0.1
+     *
+     * @return {void}
+     */
+    function releaseVertKbdNote() {
+      if (!cnv_vert_kbd_is_pressed) return;
+      cnv_vert_kbd_is_pressed = false;
+      synth.send([0x80 + curCh, curNote, 0]);
+      audioNodesDiagram();
+      kbd.setNote(0, curNote);
+      drawVertKbd();
+    }
+
+    if (false == cnv_vert_kbd_mousedown) {
+      cnv_vert_kbd.addEventListener("mousedown", function(e) {
+        if (e.button !== 0) return; // Handle left mouse button only
+        curNote = undefined; // Reset so re-clicking the same key triggers noteOn
+        triggerVertKbdNote(e);
+        cnv_vert_kbd_is_pressed = true;
       });
       cnv_vert_kbd_mousedown = true;
     }
-    if (false == cnv_vert_kbd_mouseup) {
-      cnv_vert_kbd.addEventListener("mouseup",function(e) {
-        synth.send([0x80+curCh,curNote,0]);
-        audioNodesDiagram();
-        kbd.setNote(0, curNote);
-        drawVertKbd();
-        cnv_vert_kbd_mouseup = true;
+
+    if (false == cnv_vert_kbd_mousemove) {
+      cnv_vert_kbd.addEventListener("mousemove", function(e) {
+        // Verify press flag and active left mouse button state (e.buttons === 1)
+        if (!cnv_vert_kbd_is_pressed || (e.buttons & 1) !== 1) {
+          if (cnv_vert_kbd_is_pressed) releaseVertKbdNote();
+          return;
+        }
+        triggerVertKbdNote(e);
       });
+
+      // Stop note playback when the cursor leaves the canvas bounds
+      cnv_vert_kbd.addEventListener("mouseleave", releaseVertKbdNote);
+      cnv_vert_kbd_mousemove = true;
+    }
+
+    if (false == cnv_vert_kbd_mouseup) {
+      // Listen on window to prevent stuck notes if mouseup occurs outside the canvas
+      window.addEventListener("mouseup", releaseVertKbdNote);
+      cnv_vert_kbd_mouseup = true;
     }
 
     if (false == sh_mousedown) {
@@ -1140,7 +1240,7 @@ function createArrBankPreset(){
 async function applySmartPreload(arrBanksInstr) {
   // We check whether a SoundFont has been loaded at all and whether its object has been created.
   if (!soundFont) {
-    console.warn("LiteWebSynth: Объект SoundFont2 еще не инициализирован.");
+    console.warn("LiteWebSynth: SoundFont2 object is not initialized yet.");
     return;
   }
 
@@ -1166,7 +1266,7 @@ async function applySmartPreload(arrBanksInstr) {
     await soundFont.preloadActiveInstruments(formattedActiveList);
 
   } catch (error) {
-    console.error("LiteWebSynth: Ошибка при умной загрузке сэмплов:", error);
+    console.error("LiteWebSynth: Error during smart sample preloading:", error);
     if (informPanel) informPanel.innerHTML = "Preload error!";
   }
 }
@@ -1300,9 +1400,9 @@ function resetAllBtns(){
  *
  * @since 1.0.0
  *
-• @param {Object} e Virtual keyboard change event containing note state and pitch.
-• @return {void}
-*/
+ * @param {Object} e Virtual keyboard change event containing note state and pitch.
+ * @return {void}
+ */
 function KeyIn(e){
   audiograph_node_click = "";
   audioNodesDiagram();
@@ -4554,11 +4654,13 @@ function SequencerScale(){
 }
 
 /**
-• Sends a MIDI Control Change #64 (Damper Pedal / Sustain) message to the active channel.
-• @since 1.0.0
-• @param {boolean} b True to engage sustain (127), false to release (0).
-• @return {void}
-*/
+ * Sends a MIDI Control Change #64 (Damper Pedal / Sustain) message to the active channel.
+ *
+ * @since 1.0.0
+ *
+ * @param {boolean} b True to engage sustain (127), false to release (0).
+ * @return {void}
+ */
 function Sustain(b){
   synth.send([0xb0+curCh,64,b?127:0]);
 }

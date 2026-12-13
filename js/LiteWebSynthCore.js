@@ -41,7 +41,7 @@ const LWS_CORE_DIR = document.currentScript
 			ctx = window.liteWebSynth.audioContext;
     }
     if (ctx && ctx.state === 'suspended') {
-			try { await ctx.resume(); console.log("LiteWebSynthCore: Контекст активирован."); } catch(e){}
+			try { await ctx.resume(); console.log("LiteWebSynthCore: AudioContext resumed."); } catch(e){}
     }
   };
   document.addEventListener('click', autoResume, { once: true });
@@ -2476,7 +2476,7 @@ function WebAudioTinySynthCore(target) {
         let speakerOff = document.getElementById("speakerOff_"+this.arrTrkCh[ch]);
 
         if("block" !== speakerOff.style.display){
-          // Включаем динамик
+          // Turn on the active track speaker indicator
           speakerOn.setAttribute("style","display:block;width:16px;height:16px;cursor:pointer;");
           speaker.setAttribute("style","display:none;width:16px;height:16px;cursor:pointer;");
 

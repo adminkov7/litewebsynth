@@ -874,7 +874,7 @@ function cnvScaleMenu(e){
       }
     }
     if(true == endArray)arrTimeSignature.push(obj);
-    //перезаписать файл
+    // Overwrite the temporary MIDI file
     if("" !== prm1 && "" !== prm2){
       let data = await saveTempMidi();
       await synth.loadMIDI(data);
@@ -931,7 +931,7 @@ function cnvScaleMenu(e){
     }
 
     if(true == delTimeSignature){
-      //перезаписать файл
+      // Overwrite the temporary MIDI file
       let data = await saveTempMidi();
       await synth.loadMIDI(data);
       await Sequencer();
@@ -1300,7 +1300,7 @@ function cnvScaleMenu(e){
     //action...
     if("" !== i){
       arrTimeSignature.splice(i, 1);
-      //перезаписать файл
+      // Overwrite the temporary MIDI file
       let data = await saveTempMidi();
       await synth.loadMIDI(data);
       await Sequencer();
@@ -1355,7 +1355,7 @@ function cnvScaleMenu(e){
     //action...
     if("" !== item8MenuInput.value){
       arrTimeSignature[i].tempoBPM = parseInt(item8MenuInput.value);
-      //перезаписать файл
+      // Overwrite the temporary MIDI file
       let data = await saveTempMidi();
       await synth.loadMIDI(data);
       await Sequencer();
@@ -3556,7 +3556,7 @@ function drawNote(ch, note, velocity, offset, delta, color, pos_Y){
 
       stave.innerHTML = "";
       stave.appendChild(strHead);
-      // Вставка очередной ошибки
+      // Append the next validation error message
       let errNote = document.createElement("p");
       errNote.setAttribute("style", "margin:0;");
       errNote.innerHTML = error.message;
@@ -4418,7 +4418,7 @@ async function fastConvertToMono22050(inputBuffer, channelIndex = null) {
   const targetSampleRate = 22050; // A strict standard for the Basic Pitch model
 
   // 1. We calculate the length of the new buffer in samples based on the duration of the sound.
-  const numberOfChannels = 1; // Нам нужен ровно 1 канал (моно)
+  const numberOfChannels = 1; // Exactly 1 channel (mono) is required
   const totalSamples = Math.ceil(inputBuffer.duration * targetSampleRate);
 
   // 2. Creating a background audio context for rapid in-memory rendering.
@@ -5059,11 +5059,11 @@ async function audioConvert() {
       trk.tick(0).smfSeqName(trackConfig.name);
 
       // Selecting standard General MIDI instruments at the start
-      let gmProgram = 0; // По умолчанию Piano
-      if (trackConfig.name === "Vocals")    gmProgram = 52; // Choir Aahs (или синт-вокал)
+      let gmProgram = 0; // Default to Acoustic Grand Piano
+      if (trackConfig.name === "Vocals")    gmProgram = 52; // Choir Aahs (or synth vocal)
       if (trackConfig.name === "Bass")      gmProgram = 33; // Electric Bass (finger)
-      if (trackConfig.name === "Keyboards") gmProgram = 4;  // Honky-tonk Piano или Rhodes (4/5)
-      if (trackConfig.name === "Drums")     gmProgram = 0;  // Для 9 канала это Standard Kit
+      if (trackConfig.name === "Keyboards") gmProgram = 4;  // Electric Piano 1 (Rhodes)
+      if (trackConfig.name === "Drums")     gmProgram = 0;  // Standard Drum Kit on channel 10 (index 9)
 
       // CRITICAL STEP: Explicitly send a tool-change command to the appropriate channel
       trk.ch(trackConfig.channel).program(gmProgram);
@@ -5132,8 +5132,8 @@ async function audioConvert() {
 
     // === INTERCEPTING A CLICK TO TRIGGER A DIALOG BOX ===
     document.getElementById("lws-midi-trigger").addEventListener("click", async (e) => {
-      // Теперь глушим стандартное поведение для всех браузеров,
-      // так как наша функция сама разберется с Firefox/Safari через резервный метод
+      // Prevent default browser navigation across all browsers,
+      // as lwsSaveBlobToFile handles Firefox/Safari via a fallback link
       e.preventDefault();
 
       // We invoke a unified save function in a single line.
@@ -5971,7 +5971,7 @@ function createMidiTuningPanel() {
       if (!input || !label) return;
 
       const val = preset[link.key];
-      input.value = val; // Двигаем ползунок
+      input.value = val; // Move the slider thumb
 
       // We update the text-based number alongside it, while maintaining the plugin's logic.
       if (link.hz === ' kHz') {
@@ -6844,7 +6844,7 @@ function timerRecord(){
 
   interval = Math.round((lengthBeat*60/ppqn/tempoBPM)*1000);
 
-  //запуск таймера мин/сек
+  // Start minutes/seconds recording timer
   timerRec.started = new Date;
   timerRec.update = ms => timerRec.innerHTML = "<b>time</b>: "+new Date(ms).toISOString().split(/T|\./)[1];
 
